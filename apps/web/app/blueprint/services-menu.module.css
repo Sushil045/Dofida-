@@ -1,0 +1,29 @@
+.panel { font-family: "Dofida Inter", Inter, Arial, sans-serif; display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .34fr); gap: 36px; max-height: calc(100dvh - 120px); overflow-y: auto; padding: 32px; }
+.columns { display: grid; grid-template-columns: 1fr 1fr .75fr; gap: 28px; min-width: 0; }
+.panel .groupTitle { color: #696969; font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; padding-bottom: 16px; margin: 0 0 8px; border-bottom: 1px solid #e6e6e6; }
+.panel .serviceLink { display: flex; align-items: flex-start; gap: 8px; border: 0; padding: 13px 0; min-height: 0; }
+.panel .linkCopy { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.panel .linkCopy strong { font-size: 14px; font-weight: 400; line-height: 1.35; }
+.panel .linkCopy > span { color: #666; font-size: 12px; font-weight: 400; line-height: 1.5; }
+.panel .arrow { font-size: 14px; margin: 2px 0 0 auto; opacity: 0; translate: -4px 0; transition: opacity 150ms ease, translate 180ms ease; }
+.panel .serviceLink:hover .arrow, .panel .serviceLink:focus-visible .arrow { opacity: 1; translate: 0; }
+.panel .serviceLink:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.panel .exploreLink { border: 0; display: flex; justify-content: space-between; min-height: 0; padding: 13px 0; font-size: 14px; }
+.feature { background: #f2f1ee; padding: 22px; align-self: start; }
+.featureLabel { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #555; }
+.featureArt { display: flex; flex-direction: column; padding: 28px 0; }
+.featureArt > span { font-size: clamp(28px, 3vw, 43px); font-weight: 750; letter-spacing: -.06em; line-height: .95; }
+.featureArt > span:nth-child(2) { color: #717769; }
+.panel .feature h2 { font-size: 20px; font-weight: 500; line-height: 1.15; letter-spacing: -.035em; margin: 0 0 12px; }
+.panel .feature p { font-size: 13px; color: #5a5a5a; line-height: 1.5; margin: 0 0 20px; }
+.panel .featureLink { display: flex; align-items: center; justify-content: space-between; font-size: 12px; padding: 10px 0 0; min-height: 0; border-top: 1px solid #ccc; }
+@media (max-width: 1000px) { .panel { grid-template-columns: 1fr; } .feature { display: none; } }
+@media (max-width: 850px) { .panel { font-family: "Dofida Inter", Inter, Arial, sans-serif; display: block; max-height: none; padding: 12px 0 20px; } .columns { grid-template-columns: 1fr; gap: 22px; } .panel .serviceLink { padding: 10px 0; } .panel .arrow { opacity: 1; translate: none; } }
+@media (prefers-reduced-motion: reduce) { .panel .arrow { transition: none; } }
+
+.panel .feature h2 { font-family: inherit; font-size: 18px; font-weight: 500; }
+@media (max-width: 850px) { .panel .linkCopy > span { font-size: 14px; } .panel .linkCopy strong { font-size: 16px; } }
+
+.featureImage { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; margin: 20px 0; }
+.feature > h2:first-of-type { margin-top: 20px; }
+

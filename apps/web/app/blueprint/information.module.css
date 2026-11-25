@@ -1,0 +1,20 @@
+.page { background: #fcf9fd; font-family: "Dofida Inter", Arial, sans-serif; }
+.main { padding: 65px var(--gutter) 80px; }
+.page h1, .page h2 { font-family: Georgia, serif; font-weight: 400; letter-spacing: -.045em; }
+.page h1 { font-size: clamp(48px, 6.4vw, 94px); line-height: 1.04; margin: 0 0 28px; max-width: 1000px; }
+.lead { font-size: 17px; line-height: 1.75; max-width: 660px; color: #74647b; }
+.story { margin: 60px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 55px; align-items: center; }
+.story img { width: 100%; border-radius: 16px; aspect-ratio: 1.2; object-fit: cover; }
+.page h2 { font-size: clamp(30px, 3.8vw, 52px); line-height: 1.1; margin-bottom: 22px; }
+.story p, .terms p { font-size: 15px; line-height: 1.8; color: #74647b; margin-bottom: 17px; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin: 52px 0; }
+.card { padding: 30px 25px; border: 1px solid #e3d9e6; border-radius: 16px; }
+.card h2 { font-size: 34px; }
+.card p { color: #74647b; font-size: 14px; line-height: 1.7; min-height: 70px; }
+.card ul { font-size: 13px; color: #74647b; line-height: 1.8; margin: 22px 0 28px; padding-left: 18px; }
+.card strong { display: block; font-weight: 500; font-size: 13px; margin: 25px 0; }
+.action { display: inline-flex; gap: 24px; padding: 14px 21px; border-radius: 30px; background: #24172b; color: white; font-size: 12px; }
+.terms { border-top: 1px solid #e3d9e6; padding: 40px 0 20px; max-width: 850px; }
+.footer { display: flex; gap: 20px; justify-content: space-between; border-top: 1px solid #e3d9e6; padding: 28px var(--gutter); font-size: 12px; }
+@media (max-width: 850px) { .cards { grid-template-columns: 1fr; } .card p { min-height: auto; } .story { gap: 25px; } }
+@media (max-width: 650px) { .main { padding-top: 40px; } .story { grid-template-columns: 1fr; margin: 40px 0; } .lead { font-size: 15px; } }

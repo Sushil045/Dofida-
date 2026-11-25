@@ -1,0 +1,70 @@
+.studio { margin-bottom:38px;border:1px solid #ddd;background:#fafaf8;overflow:hidden; }
+.toolbar { display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #e0e0e0;font-size:10px;color:#616161; }
+.toolbar > span:first-child { text-transform:uppercase;letter-spacing:.06em; }
+.toolbar button { font-size:11px;padding:5px 8px;border:1px solid #bbb;color:#222;background:#fff;white-space:nowrap; }
+.studioTitle { font-size:19px;line-height:1.35;padding:22px 20px 18px;letter-spacing:-.025em; }
+.steps { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0 20px;gap:10px; }
+.steps button { display:flex;flex-direction:column;gap:6px;text-align:left;font-size:12px;padding:10px 0 14px;border-bottom:2px solid #d9d9d9;color:#666; }
+.steps button span { font-size:10px; }
+.steps button[aria-selected="true"] { color:#191919;border-color:#191919; }
+.visual { position:relative;min-height:290px;margin:20px;background:#e9e8e3;overflow:hidden; }
+.productFrame { position:relative;height:290px;overflow:hidden; }
+.productFrame > .product { width:100%;height:100%;object-fit:cover;object-position:50% 48%; }
+.motion { background:#dbe5ec; }
+.playing .product { animation:productBreathe 8s ease-in-out infinite alternate; }
+.product { transform:scale(1.03); }
+.frames { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:22px 18px 60px; }
+.frames figure { margin:0; }
+.frames img { height:190px;object-fit:cover; }
+.frames figcaption { font-size:10px;margin-top:9px; }
+.compositionGrid { position:absolute;inset:20px;border:1px solid #fff9;background:linear-gradient(90deg,transparent 33%,#fff7 33%,#fff7 33.3%,transparent 33.3%,transparent 66%,#fff7 66%,#fff7 66.3%,transparent 66.3%);pointer-events:none; }
+.annotation { position:absolute;left:22px;top:28px;padding:8px 12px;font-size:11px;background:white;color:#222; }
+.previewNote { position:absolute;bottom:0;left:0;right:0;min-height:34px;display:flex;align-items:center;justify-content:center;padding:8px 12px;font-size:10px;line-height:1.4;color:#333;background:#fffffff0; }
+.reviewNotes { position:absolute;right:15px;top:15px;display:flex;gap:5px;flex-wrap:wrap;max-width:230px; }
+.reviewNotes span { font-size:10px;background:white;padding:7px 9px; }
+.timeline { display:flex;gap:4px;position:relative;height:14px;margin:8px 18px 48px;background:#c5cbd1; }
+.timeline>span { display:block;flex:1;background:#8294a5; }
+.timeline i { position:absolute;left:0;top:-3px;bottom:-3px;width:2px;background:#151515; }
+.playing .playhead { animation:playhead 6s linear infinite; }
+.stepCopy { padding:0 20px 20px;font-size:14px;line-height:1.65; }
+.assetNote { border-top:1px solid #e1e1e1;font-size:10px;color:#666;line-height:1.5;padding:12px 20px; }
+.listing { display:grid;grid-template-columns:.8fr 1.2fr;gap:20px;padding:22px 22px 56px;background:#eeeae3; }
+.listingPhoto img { height:100%;min-height:215px;object-fit:cover; }
+.listingFields { display:grid;gap:7px; }
+.listingFields > div { display:grid;grid-template-columns:20px 1fr;gap:4px;padding:9px;border:1px solid transparent; }
+.listingFields strong { font-size:12px;font-weight:500; }
+.listingFields small { grid-column:2;font-size:10px;color:#666; }
+.listingFields span { font-size:10px;color:#666; }
+.listingFields .highlight { background:#fff;border-color:#bcb6aa; }
+.browserBar { display:flex;justify-content:space-between;padding:12px 18px;border-bottom:1px solid #ccc;font-size:10px;background:#f7f6f3; }
+.storeBody { display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:20px 20px 55px; }
+.storeBody img { height:215px;object-fit:cover; }
+.storeBody > div { align-self:center; }
+.storeBody small { font-size:8px;letter-spacing:.06em; }
+.storeBody h4 { font-size:30px;font-weight:500;letter-spacing:-.04em;line-height:1;margin:12px 0; }
+.storeBody p { font-size:11px;line-height:1.6; }
+.mockAction { display:inline-block;margin-top:15px;padding:10px;background:#222;color:white;font-size:9px; }
+.campaign { padding:18px 18px 50px; }
+.campaignHeader { display:flex;justify-content:space-between;font-size:10px;margin-bottom:20px;gap:15px; }
+.creatives { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:center; }
+.creatives figure { margin:0;padding:5px;border:1px solid transparent; }
+.creatives img { height:170px;object-fit:cover; }
+.creatives figure:nth-child(2) img { height:205px; }
+.creatives figcaption { font-size:10px;margin-top:8px; }
+.creatives .selectedCreative { border-color:#777; }
+.playing .selectedCreative { animation:creativeLift 6s ease-in-out infinite alternate; }
+.operations { padding:22px 20px 55px;background:#e7ebe5; }
+.flowTitle { font-size:11px; }
+.flow { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:40px; }
+.flow > div { display:flex;flex-direction:column;gap:12px;padding:14px 10px;border:1px solid #b9c1b5;min-height:130px; }
+.flow strong { font-size:12px;font-weight:500; }
+.flow span,.flow small { font-size:9px;line-height:1.5; }
+.flow .activeNode { background:#fff;border-color:#353e30; }
+@keyframes productBreathe { from{transform:scale(1.03) translateY(0)}to{transform:scale(1.08) translateY(-5px)} }
+@keyframes playhead { from{left:0}to{left:100%} }
+@keyframes creativeLift { from{translate:0 0}to{translate:0 -5px} }
+@media(max-width:650px){.toolbar{padding:12px;gap:8px}.toolbar>span:first-child{font-size:9px}.steps{padding:0 14px;gap:8px}.steps button{font-size:10px}.studioTitle{padding:20px 14px 14px;font-size:17px}.visual{margin:16px 12px;min-height:255px}.productFrame{height:255px}.frames{padding:20px 10px 60px;gap:6px}.frames img{height:165px}.listing{gap:10px;padding:14px 12px 50px;grid-template-columns:.7fr 1.3fr}.listingFields>div{padding:6px}.listingFields strong{font-size:10px}.listingFields small{font-size:9px}.storeBody{gap:12px;padding:18px 12px 50px}.storeBody h4{font-size:24px}.storeBody img{height:190px}.mockAction{font-size:8px;padding:8px}.creatives img{height:140px}.creatives figure:nth-child(2) img{height:170px}.flow{grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}.flow>div{min-height:100px}.campaignHeader{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.studio *{animation:none!important;transition:none!important}}
+
+.frames { align-items: center; }
+

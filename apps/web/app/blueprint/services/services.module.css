@@ -1,0 +1,106 @@
+.directory, .scope { margin-block: clamp(1.75rem, 4vw, 4rem); }
+.intro { padding-block: clamp(1.25rem, 3vw, 3rem); }
+.directoryHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .8rem 2rem;
+  margin-bottom: 1.3rem;
+}
+.categories { border-top: 1px solid var(--rule); }
+.category {
+  --category: var(--wash);
+  border-bottom: 1px solid var(--rule);
+  scroll-margin-top: 5rem;
+}
+.category[data-area="motion"] { --category: #cfd9ed; }
+.category[data-area="listings"] { --category: #e9d9c2; }
+.category[data-area="stores"] { --category: #d6e3da; }
+.category[data-area="growth"] { --category: #ead7de; }
+.category[data-area="operations"] { --category: #e3dfe8; }
+.categoryHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 2.75rem;
+  align-items: center;
+  gap: clamp(.85rem, 3vw, 2rem);
+  padding: clamp(1rem, 2.65vw, 2rem);
+  cursor: pointer;
+  list-style: none;
+  transition: background-color 180ms ease;
+}
+.categoryHeader::-webkit-details-marker { display: none; }
+.categoryHeader:hover { background: color-mix(in srgb, var(--category) 45%, var(--paper)); }
+.category[open] > .categoryHeader { background: var(--category); }
+.categoryHeader:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+.categoryCopy { display: grid; gap: .35rem; }
+.categoryTitle {
+  font: 400 clamp(1.55rem, 3.35vw, 3.35rem)/1.04 var(--display);
+  letter-spacing: -.04em;
+}
+.categoryDescription, .categoryCount { color: var(--muted); line-height: 1.45; }
+.categoryCount { white-space: nowrap; font-size: .9rem; }
+.categoryIcon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: var(--category);
+}
+.categoryIcon::before, .categoryIcon::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: .9rem;
+  height: 1px;
+  background: currentColor;
+}
+.categoryIcon::after { transform: rotate(90deg); transition: transform 180ms ease; }
+.category[open] .categoryIcon { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.category[open] .categoryIcon::after { transform: none; }
+.rows { padding-inline: clamp(1rem, 2.65vw, 2rem); }
+.category[open] > .rows { animation: reveal 200ms ease-out; }
+@keyframes reveal { from { opacity: 0; transform: translateY(-4px); } }
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr);
+  align-items: start;
+  gap: 1rem 2rem;
+  padding-block: 1.35rem;
+  scroll-margin-top: 5rem;
+}
+.row + .row { border-top: 1px solid var(--rule); }
+.row > h3 { font-size: clamp(1.1rem, 1.9vw, 1.5rem); font-weight: 650; }
+.rowBody { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); gap: .85rem 1.5rem; }
+.rowBody h4 { font-size: .95rem; margin: 0 0 .4rem; }
+.rowBody p, .scope p { color: var(--muted); max-width: 58ch; line-height: 1.55; }
+.rowBody ul { margin: 0; padding-inline-start: 1.15rem; line-height: 1.5; }
+.rowActions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .8rem; margin-top: .65rem; }
+.rowActions a { display: inline-flex; align-items: center; min-height: 44px; }
+.rowActions .briefAction {
+  gap: .55rem;
+  padding-inline: .8rem;
+  border: 1px solid var(--ink);
+  border-radius: .5rem;
+  background: var(--ink);
+  color: var(--paper);
+  text-decoration: none;
+}
+.rowActions .briefAction:hover { color: var(--ink); background: var(--paper); }
+.rowActions .briefAction:focus-visible { outline-color: var(--ink); }
+.scope { border-top: 1px solid var(--rule); padding-top: 1.2rem; }
+.scope h2 { margin-bottom: .75rem; }
+.scope a { display: inline-block; margin-top: .65rem; }
+@media (width < 720px) {
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .categoryHeader { grid-template-columns: minmax(0, 1fr) 2.75rem; }
+  .categoryCount { grid-row: 2; grid-column: 1; }
+  .categoryIcon { grid-row: 1 / 3; grid-column: 2; }
+  .categoryHeader { row-gap: .35rem; }
+}
+@media (width < 430px) { .rowBody { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) {
+  .categoryHeader, .categoryIcon::after { transition: none; }
+  .category[open] > .rows { animation: none; }
+}

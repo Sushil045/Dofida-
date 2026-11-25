@@ -1,0 +1,74 @@
+.example { min-width: 0; color: #28182e; }
+.heading { margin-bottom: 1.5rem; }
+.heading h2 { font-size: clamp(2rem, 5vw, 3.75rem); line-height: 1; margin: .35rem 0 .55rem; }
+.eyebrow { font-size: .75rem; font-weight: 650; letter-spacing: .13em; text-transform: uppercase; }
+.navigation { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid #d5c6d6; }
+.navigation button, .choices button, .action button { cursor: pointer; min-height: 44px; padding: .5rem; }
+.navigation button { color: #4a3850; background: transparent; border: 0; border-bottom: 2px solid transparent; font-size: .875rem; }
+.navigation button[aria-current] { border-color: #532b5e; color: #392044; font-weight: 700; }
+.content { min-width: 0; padding-block: 1.25rem; }
+.lead { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-bottom: 1.6rem; }
+.action { background: #efe5ef; color: #28182e; padding: clamp(1rem, 3vw, 2rem); align-content: center; border-radius: .65rem; }
+.action h3 { margin-top: 0; }
+.action p { margin: .45rem 0 .8rem; }
+.action .primary { border: 0; border-radius: .35rem; padding-inline: 1rem; background: #41204c; color: #fffaf7; }
+.primary span { margin-left: .75rem; }
+.artwork { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .65rem; background: #eee5ef; }
+.choices, .steps { display: flex; flex-wrap: wrap; gap: .55rem; }
+.choices { margin-top: .5rem; }
+.choices button { background: #fffaf7; border: 1px solid #bca9bf; border-radius: .3rem; }
+.choices button[aria-pressed=true] { border-color: #4b2857; color: #4b2857; font-weight: 700; }
+.steps { list-style: none; padding: 0; }
+.steps li { padding: .4rem .65rem; border: 1px solid #d7c8d8; border-radius: .3rem; font-size: .875rem; }
+.steps li[aria-current] { border-color: #532b5e; font-weight: 700; }
+@media (min-width: 760px) {
+  .navigation { display: flex; gap: 1.25rem; }
+  .lead { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 759px) {
+  .navigation { position: fixed; z-index: 20; inset: auto 0 0; background: #fffaf6; border-top: 1px solid #d5c6d6; padding-bottom: env(safe-area-inset-bottom); }
+  .content { padding-bottom: calc(3.75rem + env(safe-area-inset-bottom)); }
+}
+.artworkZoom { display: block; width: 100%; max-height: 65vh; overflow: auto; padding: 0; border: 0; background: #e9dfe9; text-align: left; cursor: zoom-in; }
+.artworkZoom img { display: block; width: 100%; max-height: 60vh; object-fit: contain; }
+.artworkZoom[aria-pressed=true] { cursor: zoom-out; }
+.artworkZoom[aria-pressed=true] img { width: 180%; max-width: none; max-height: none; }
+.choices button img { width: 2rem; height: 2rem; object-fit: cover; vertical-align: middle; margin-right: .4rem; border-radius: .2rem; }
+.feedbackLabel { display: grid; gap: .35rem; margin-block: .8rem; }
+.feedbackLabel textarea { min-height: 5rem; width: 100%; }
+.overviewGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+.overviewGrid h3, .overviewGrid h4 { margin: 0 0 .45rem; }
+.overviewGrid h4 { margin-top: 1.1rem; }
+.overviewGrid progress { display: block; width: min(100%, 14rem); accent-color: #532b5e; }
+.percent { display: block; margin: .25rem 0 .55rem; font-size: clamp(2.5rem, 6vw, 4.5rem); line-height: 1; }
+.projectImages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-block: 1rem; }
+.projectImages button { display: grid; gap: .5rem; border: 0; padding: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.projectImages img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.flatAction { min-height: 44px; padding: .6rem 1rem; border: 0; border-radius: .25rem; background: #41204c; color: #fffaf7; cursor: pointer; }
+.flatAction:disabled { opacity: .58; cursor: default; }
+.markable { display: block; position: relative; width: 100%; padding: 0; border: 0; background: none; cursor: crosshair; }
+.markable img { display: block; width: 100%; height: auto; }
+.pin { display: grid; place-items: center; position: absolute; transform: translate(-50%, -50%); pointer-events: none; width: 1.6rem; height: 1.6rem; border: 2px solid white; border-radius: 50%; background: #41204c; color: white; font: 700 .8rem/1 sans-serif; }
+@media (min-width: 760px) {
+  .overviewGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: clamp(2rem, 6vw, 5rem); }
+}
+.meeting { margin-block: 0 2rem; }
+.meeting form { max-width: 34rem; }
+.meetingFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; margin-block: 1rem; }
+.meetingFields input { width: 100%; min-width: 0; }
+.meeting .meetingSubmit { background: #41204c; color: #fffaf7; border-color: #41204c; }
+.deliveryPreview { margin-block: 1.25rem 2rem; }
+.deliveryHeading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem 1rem; margin-bottom: .85rem; }
+.deliveryHeading h4, .deliveryHeading p { margin: 0; }
+.deliveryHeading p { font-size: .875rem; color: #604d63; }
+.deliveryGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .9rem; list-style: none; padding: 0; margin: 0; }
+.deliveryItem { min-width: 0; overflow: hidden; border: 1px solid #d5c6d6; border-radius: .65rem; background: #fffaf7; color: #28182e; }
+.deliveryArt { display: grid; place-items: center; aspect-ratio: 16 / 9; background: #eee3ec; overflow: hidden; }
+.deliveryArt img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fileMark { display: grid; place-items: center; width: 2.8rem; height: 3.35rem; border: 1px solid #b59ab9; border-radius: .3rem; color: #4a2b50; font-size: 1.4rem; }
+.deliveryInfo { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .8rem; }
+.deliveryInfo > div { min-width: 0; overflow-wrap: anywhere; }
+.fileFormat { display: block; margin-top: .2rem; font-size: .75rem; letter-spacing: .06em; color: #604d63; }
+.deliveryInfo > :is(a, button) { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border: 1px solid #c9b6cb; border-radius: .35rem; color: #41204c; background: #f5ebf3; font: inherit; text-decoration: none; cursor: pointer; }
+.deliveryInfo > :is(a, button):is(:hover, :focus-visible) { background: #41204c; color: #fffaf7; }
+.deliveryInfo > button:disabled { opacity: .6; cursor: default; }

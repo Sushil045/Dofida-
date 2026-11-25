@@ -1,0 +1,18 @@
+CREATE FUNCTION studio.is_billing() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT current_setting('studio.system',true)='billing' $$;
+REVOKE ALL ON FUNCTION studio.is_billing() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION studio.is_billing() TO studio_api,studio_worker,studio_policy;
+DROP POLICY client_scope ON studio.orders;
+CREATE POLICY client_scope ON studio.orders USING(studio.is_billing() OR studio.can_client(client_id)) WITH CHECK(studio.is_billing() OR studio.can_client(client_id));
+ALTER TABLE studio.order_items ENABLE ROW LEVEL SECURITY;ALTER TABLE studio.order_items FORCE ROW LEVEL SECURITY;
+CREATE POLICY order_scope ON studio.order_items USING(EXISTS(SELECT 1 FROM studio.orders WHERE id=order_id)) WITH CHECK(EXISTS(SELECT 1 FROM studio.orders WHERE id=order_id));
+ALTER TABLE studio.payment_obligations ENABLE ROW LEVEL SECURITY;ALTER TABLE studio.payment_obligations FORCE ROW LEVEL SECURITY;
+CREATE POLICY order_scope ON studio.payment_obligations USING(EXISTS(SELECT 1 FROM studio.orders WHERE id=order_id)) WITH CHECK(EXISTS(SELECT 1 FROM studio.orders WHERE id=order_id));
+ALTER TABLE studio.payment_attempts ENABLE ROW LEVEL SECURITY;ALTER TABLE studio.payment_attempts FORCE ROW LEVEL SECURITY;
+CREATE POLICY obligation_scope ON studio.payment_attempts USING(EXISTS(SELECT 1 FROM studio.payment_obligations WHERE id=obligation_id)) WITH CHECK(EXISTS(SELECT 1 FROM studio.payment_obligations WHERE id=obligation_id));
+ALTER TABLE studio.payment_captures ENABLE ROW LEVEL SECURITY;ALTER TABLE studio.payment_captures FORCE ROW LEVEL SECURITY;
+CREATE POLICY attempt_scope ON studio.payment_captures USING(EXISTS(SELECT 1 FROM studio.payment_attempts WHERE id=attempt_id)) WITH CHECK(EXISTS(SELECT 1 FROM studio.payment_attempts WHERE id=attempt_id));
+ALTER TABLE studio.capture_allocations ENABLE ROW LEVEL SECURITY;ALTER TABLE studio.capture_allocations FORCE ROW LEVEL SECURITY;
+CREATE POLICY capture_scope ON studio.capture_allocations USING(EXISTS(SELECT 1 FROM studio.payment_captures WHERE id=capture_id)) WITH CHECK(EXISTS(SELECT 1 FROM studio.payment_captures WHERE id=capture_id));
+ALTER TABLE studio.refunds ENABLE ROW LEVEL SECURITY;ALTER TABLE studio.refunds FORCE ROW LEVEL SECURITY;
+CREATE POLICY capture_scope ON studio.refunds USING(EXISTS(SELECT 1 FROM studio.payment_captures WHERE id=capture_id)) WITH CHECK(EXISTS(SELECT 1 FROM studio.payment_captures WHERE id=capture_id));
+GRANT SELECT,INSERT,UPDATE ON studio.orders,studio.order_items,studio.payment_obligations,studio.payment_attempts,studio.payment_captures,studio.payment_events,studio.capture_allocations,studio.refunds TO studio_worker;

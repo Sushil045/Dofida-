@@ -1,0 +1,82 @@
+/* Shared site surface system: cosmic space outside, quiet solid surfaces for tasks. */
+:root{--paper:#10091b;--ink:#f4edfc;--violet:#bd8af7;--muted:#deceed;--lavender:#281938;--dark:#0b0614;--surface:#1d122b;--surface-raised:#2b193e;--line:#513862;--action-ink:#251137;color-scheme:dark;background:var(--dark);color:var(--ink);scrollbar-color:#8763a6 #10091b}
+body{isolation:isolate;background:transparent;min-height:100svh}
+.space.site-fluid{position:fixed;inset:0;z-index:-2;pointer-events:none;touch-action:auto;opacity:1}
+.site-fluid canvas{touch-action:auto}
+.ambient-veil{position:fixed;inset:0;z-index:-1;background:#10091b;opacity:.7;pointer-events:none}
+.past-hero .ambient-veil{opacity:.7}
+.hero{background:transparent;min-height:640px;height:86svh}
+.hero-content{padding-block:120px 80px}
+.hero-description p{pointer-events:auto}
+.hero-shade,.hero::after{display:none}
+.hero .hero-dot{color:var(--violet)}
+.services{padding-top:56px}
+.section,.work-scene,.contact{background:transparent}
+.section-heading>p,.service-blurb,.service-detail .service-formats,.format-stage figcaption,.scope-picker small,.summary-top>span,.scope-empty,.custom-link,.process-steps p,.project-top>span,.deliverable-list small,.detail-note,.faq-list details p,.dialog-note,#concept-dialog .concept-disclosure{color:var(--muted)}
+.service-row,.scope-picker label,.project-top,.deliverable-list,.faq-list details,#brief-list li{border-color:var(--line)}
+.type-line{color:var(--ink)}
+.type-line>span>span{color:var(--violet)}
+.button-white{color:var(--action-ink);background:#f8f1ff}
+.button-white:hover{background:#e8d4ff}
+.button-violet{color:var(--action-ink);background:var(--violet)}
+.button-violet:hover:not(:disabled){background:#d3acf9}
+.feedback,.scope-picker svg,.detail-tabs button[aria-pressed=true],#draft-status,#concept-feedback{color:#d4afff}
+.navigation,.navigation.is-scrolled{top:12px;background:#1a1028;color:var(--ink);padding:14px 24px;border-radius:60px}
+.navigation .brand,.navigation.is-scrolled .brand{font-size:27px}
+.navigation .button-white,.navigation.is-scrolled .button-white{background:var(--violet);color:var(--action-ink)}
+.navigation.is-scrolled .menu-toggle{color:var(--ink)}
+.brand>span{color:var(--violet)}
+.scope-summary{background:#281938;border-radius:3px}
+.scope-chip{background:#4b2c64;color:#f7edff}
+.scope-chip:hover{background:#643a84}
+.scope-empty{color:#ddc9ee}
+.scope-picker label:hover{background:#c18af709}
+.process-steps button::before{background:#70468e}
+.step-dot{background:#8958a8}
+.is-active .step-dot{background:#c18af7;outline-color:#4d2c66}
+.process-detail{background:#251635}
+.tracking{background:transparent}
+.project-demo{background:#1c1129;border-radius:3px}
+.deliverable-list>button.is-active{background:#412354}
+.deliverable-list>button:not(.is-active):hover{background:#2d1c3e}
+.deliverable-detail{color:var(--ink)}
+.sample-panel{background:#2b1a3c}
+.sample-panel small{color:var(--muted)}
+.detail-tabs button{color:#d6c4e6}
+.status.in-progress{background:#253c60;color:#c6e0ff}
+.status.ready{background:#57326c;color:#f0d8ff}
+.status.approved{background:#1d4a37;color:#c1f2d5}
+.work-sticky{background:transparent}
+.work-intro>p,.work-chapters button{color:#dcc9ec}
+.work-chapters button[aria-pressed=true]{color:#fff;border-color:var(--violet)}
+.study-open:hover svg{background:#2c103e;color:#fff}
+.study-films .study-open:hover svg{background:#fff;color:#152cbb}
+.work-progress{background:#c99df329}
+.work-progress>span{background:#d8acff}
+.contact{background:transparent}
+.contact-top p,.footer-bottom{color:#d5c0e5}
+.footer-wordmark{color:#f4edfc}
+.motion-dock{background:#e4ccfa;color:#271239}
+.motion-dock:hover{background:#d2abf7}
+dialog{color:var(--ink);background:#1a1027;border:1px solid #604278;box-shadow:0 28px 100px #07020d70}
+dialog::backdrop{background:#090310bd;backdrop-filter:blur(6px)}
+.dialog-close{background:#3b234e;color:#f4e9ff}
+.dialog-close:hover{background:#57316e}
+form input,form select,form textarea{background:#110a1b;color:var(--ink);border-color:#6e4c85}
+form input::placeholder,form textarea::placeholder{color:#beabcd}
+form input:focus-visible,form select:focus-visible,form textarea:focus-visible{outline:2px solid #c897ff}
+.concept-details{background:#2d1b3e}
+.concept-details p{color:#e1d0ee}
+.custom-link span{color:#eee0f9}
+.skip{background:#eddcfc;color:#251137}
+.no-script{background:#2b173d;color:#f4eafa}
+::selection{background:#bd8af7;color:#241033}
+@media(max-width:800px){#mobile-menu{background:#1b0f2b;color:#f6edff;border:1px solid #64417c}.ambient-veil,.past-hero .ambient-veil{opacity:.74}.scope-summary,.project-demo{border-radius:0}.navigation,.navigation.is-scrolled{padding:10px 20px;border-radius:35px}.navigation .brand,.navigation.is-scrolled .brand{font-size:25px}#mobile-menu,.navigation.is-scrolled #mobile-menu{top:70px}.hero{min-height:660px;height:84svh}.hero-content{padding-block:130px 115px}.services{padding-top:44px}}
+@media(prefers-reduced-motion:reduce){.ambient-veil{transition:none}}
+
+/* Luminance only: original nebula colours remain untouched. */
+.site-fluid canvas{animation:stellar-light 22s ease-in-out infinite;animation-play-state:paused}
+.site-fluid.lighting-running canvas{animation-play-state:running}
+@keyframes stellar-light{0%,100%{filter:brightness(1)}38%{filter:brightness(1.16)}72%{filter:brightness(.96)}}
+@media(prefers-reduced-motion:reduce){.site-fluid canvas{animation:none!important;filter:none!important}}
+html[data-paused=true] .site-fluid canvas{animation:none!important;filter:none!important}

@@ -1,0 +1,22 @@
+.dofida-page-sweep {
+  position: fixed;
+  inset-inline: 0;
+  width: 100%;
+  z-index: 20;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dofida-page-sweep { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+
+  [data-dofida-case-image="soft-form"] { view-transition-name: dofida-soft-form; }
+  [data-dofida-case-image="a-clearer-story"] { view-transition-name: dofida-clearer-story; }
+  [data-dofida-case-image="kinetic-form"] { view-transition-name: dofida-kinetic-form; }
+
+  ::view-transition-group(*) { animation-duration: 320ms; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms; }
+}

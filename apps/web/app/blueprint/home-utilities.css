@@ -1,0 +1,5 @@
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(df) theme(static);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(df) source(none);
+@source "./Blueprint.tsx";
+@source "./pricing/page.tsx";

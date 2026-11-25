@@ -1,0 +1,34 @@
+import {Browser,sleep} from 'file:///C:/Users/Sushil/.agents/skills/design-taste-frontend/scripts/lib/cdp.mjs';
+import assert from 'node:assert/strict';
+import {mkdirSync,writeFileSync} from 'node:fs';
+const out='C:/sushil-p-portfolio/.taste-skill/dofida-restored-motion';mkdirSync(out,{recursive:true});
+const b=await Browser.launch(),results=[];
+try{
+ const p=await b.newPage();await p.goto('http://127.0.0.1:4173/?intro=preview',{settleMs:1300});
+ assert.equal(await p.eval(()=>document.documentElement.dataset.intro),'playing');
+ await p.screenshot({path:`${out}/intro-falling.jpg`});await sleep(3400);
+ await p.screenshot({path:`${out}/intro-wake.jpg`});await sleep(3800);
+ assert.equal(await p.eval(()=>document.documentElement.dataset.intro),'done');
+ assert.equal(await p.eval(()=>document.querySelectorAll('.site-intro').length),0);
+ assert.equal(await p.eval(()=>document.querySelector('main').inert),false);
+ results.push({intro:'automatic fall/wake/full finish, clean handoff'});
+ await p.eval(()=>document.querySelector('.intro-replay').click());await sleep(600);
+ assert.equal(await p.eval(()=>!!document.querySelector('.site-intro')),true);
+ await p.eval(()=>document.querySelector('.intro-skip').click());
+ assert.equal(await p.eval(()=>document.querySelectorAll('.site-intro').length),0);
+ await p.eval(()=>document.querySelector('#services').scrollIntoView({behavior:'instant'}));await sleep(1000);
+ const before=await p.eval(()=>Number(document.querySelector('.cosmic').dataset.time));await sleep(900);
+ const after=await p.eval(()=>Number(document.querySelector('.cosmic').dataset.time));assert.ok(after>before+.3);
+ for(let i=0;i<9;i++)await p.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:600+i*18,y:650-i*10});
+ const fluid=await p.eval(()=>({...document.querySelector('.cosmic').dataset,background:getComputedStyle(document.querySelector('.services')).backgroundColor}));
+ assert.equal(fluid.fluid,'simulated');assert.ok(Number(fluid.inputs)>0);assert.equal(fluid.background,'rgba(0, 0, 0, 0)');
+ await p.screenshot({path:`${out}/services-fluid.jpg`});results.push({fluid});
+ assert.deepEqual(p.consoleErrors,[]);results.push({runtimeErrors:[]});
+ await p.setViewport({width:390,height:844,mobile:true});await p.goto('http://127.0.0.1:4173/?intro=preview',{settleMs:1300});
+ await p.screenshot({path:`${out}/mobile-intro.jpg`});await p.eval(()=>document.querySelector('.intro-skip').click());
+ await p.eval(()=>document.querySelector('#services').scrollIntoView({behavior:'instant'}));await sleep(800);await p.screenshot({path:`${out}/mobile-services.jpg`});assert.equal(await p.eval(()=>document.documentElement.scrollWidth>innerWidth),false);
+ results.push({mobile:'intro/skip/fluid/no overflow'});
+ const fault=await b.newPage();await fault.send('Page.addScriptToEvaluateOnNewDocument',{source:`let n=0;const original=WebGL2RenderingContext.prototype.drawElements;WebGL2RenderingContext.prototype.drawElements=function(...args){if(++n===3)throw Error('Injected fluid pass failure');return original.apply(this,args);};`});
+ await fault.goto('http://127.0.0.1:4173/#services',{settleMs:1000});assert.equal(await fault.eval(()=>document.querySelector('.cosmic').dataset.rendered),'fallback');assert.equal(await fault.eval(()=>document.querySelectorAll('.service').length),3);await fault.close();
+ results.push({simulationFailure:'fail-open fallback, services retained'});console.log(JSON.stringify(results,null,2));
+}finally{writeFileSync(`${out}/checks.json`,JSON.stringify(results,null,2));await b.close();}

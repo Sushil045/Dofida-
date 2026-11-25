@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dofida entrance prototype</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui, sans-serif; --ink:#fff2fa; --ground:#150b16; --accent:#f6a3ce; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--ground); color:var(--ink); }
+header { display:flex; justify-content:space-between; align-items:center; padding:clamp(20px,4vw,56px); }
+.wordmark { font-size:2rem; font-weight:750; letter-spacing:-.07em; line-height:1; }
+button { font:inherit; color:inherit; background:var(--ground); border:1px solid var(--accent); border-radius:100px; padding:.6rem 1rem; cursor:pointer; }
+button:focus-visible { outline:3px solid white; outline-offset:4px; }
+main { padding:clamp(24px,8vw,112px) clamp(20px,4vw,56px); }
+h1 { max-width:10ch; font-size:clamp(3rem,9vw,9rem); font-weight:550; letter-spacing:-.075em; line-height:.94; margin:0; }
+p { color:var(--accent); font-size:1.1rem; }
+#intro { position:fixed; inset:0; overflow:hidden; pointer-events:none; background:#160a17; }
+#intro[hidden] { display:none; }
+canvas { width:100%; height:100%; display:block; }
+#arrival { position:absolute; left:0; top:0; white-space:nowrap; transform-origin:top left; }
+#skip { position:absolute; right:clamp(20px,4vw,56px); bottom:24px; pointer-events:auto; }
+</style>
+</head>
+<body>
+<header><span id="dock" class="wordmark">Dofida</span><button id="replay">Replay entrance</button></header>
+<main><h1>Creative for ecommerce.</h1><p>Product imagery, motion and digital experiences.</p></main>
+<div id="intro" hidden><canvas aria-hidden="true"></canvas><span id="arrival" class="wordmark" aria-hidden="true">Dofida</span><button id="skip">Skip intro</button></div>
+<script>
+const intro = document.querySelector('#intro');
+const canvas = intro.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+const arrival = document.querySelector('#arrival');
+const dock = document.querySelector('#dock');
+const replay = document.querySelector('#replay');
+const skip = document.querySelector('#skip');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const duration = 2000;
+const clamp = t => Math.max(0, Math.min(1, t));
+const smooth = t => { const x = clamp(t); return x * x * (3 - 2 * x); };
+let raf = 0, size, destination;
+let seed = 71829;
+function random() {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+const stars = Array.from({length: 135}, () => ({
+  x:random() - .5, y:random() - .5, depth:random(), alpha:random()
+}));
+function noise(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = smooth(x - ix), fy = smooth(y - iy);
+  function hash(a, b) {
+    const n = Math.imul(a, 374761393) + Math.imul(b, 668265263);
+    return ((Math.imul(n ^ (n >>> 13), 1274126177) >>> 0) / 4294967296);
+  }
+  const top = hash(ix, iy) * (1 - fx) + hash(ix + 1, iy) * fx;
+  const bottom = hash(ix, iy + 1) * (1 - fx) + hash(ix + 1, iy + 1) * fx;
+  return top * (1 - fy) + bottom * fy;
+}
+const fields = Array.from({length: 3}, (_, layer) => {
+  const texture = document.createElement('canvas');
+  const side = texture.width = texture.height = layer === 0 ? 760 : 520;
+  const paint = texture.getContext('2d');
+  const pixels = paint.createImageData(side, side);
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const dx = (x / side - .5) * 2;
+      const dy = (y / side - .5) * 2.85;
+      const radius = Math.hypot(dx, dy);
+      const angle = Math.atan2(dy, dx);
+      const stretch = Math.log(radius + .13);
+      const offset = layer * 13;
+      const broad = noise(dx * 4.4 + offset, dy * 4.4);
+      const medium = noise(dx * 12 - offset, dy * 12 + 5);
+      const fine = noise(dx * 32 + 7, dy * 32 - offset);
+      const grain = noise(dx * 70, dy * 70 + offset);
+      const turbulence = broad * .51 + medium * .27 + fine * .15 + grain * .07;
+      const wave = 2 * angle - 5.7 * stretch + layer * .78;
+      const warped = wave + (broad - .5) * 1.4 + (medium - .5) * .42;
+      const arm = (.5 + .5 * Math.cos(warped)) ** (1.8 + layer * .55);
+      const filament = (.5 + .5 * Math.cos(warped * 4 + turbulence * 4.5)) ** 6;
+      const dustLane = smooth((noise(dx * 9 + offset, dy * 9) - .28) / .48);
+      const edges = Math.exp(-radius * 1.45) * (1 - smooth((radius - .68) / .45));
+      const core = Math.exp(-radius * radius * 56) * (layer === 0 ? .95 : .16);
+      const ridge = arm * (.28 + turbulence * .72) * (.25 + dustLane * .75);
+      const nebula = (.07 + broad * .18 + ridge * 1.25 + arm * filament * .17) * edges;
+      const alpha = Math.min(1, core + nebula);
+      const highlight = Math.min(1, core + ridge * .78 + filament * arm * .14);
+      const index = (y * side + x) * 4;
+      pixels.data[index] = 163 + highlight * 92;
+      pixels.data[index + 1] = 26 + layer * 12 + highlight * 182;
+      pixels.data[index + 2] = 84 + layer * 18 + highlight * 147;
+      pixels.data[index + 3] = alpha * 255;
+    }
+  }
+  paint.putImageData(pixels, 0, 0);
+  return texture;
+});
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  const pixelRatio = Math.min(devicePixelRatio || 1, 1.5);
+  canvas.width = Math.round(w * pixelRatio);
+  canvas.height = Math.round(h * pixelRatio);
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+  size = {w,h,unit:Math.min(w,h)};
+  destination = dock.getBoundingClientRect();
+}
+function drawPlanet(x,y,r,opacity) {
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  const bloom = ctx.createRadialGradient(x,y,r*.85,x,y,r*1.32);
+  bloom.addColorStop(0,'transparent');
+  bloom.addColorStop(.34,'rgba(253,107,184,.31)');
+  bloom.addColorStop(1,'transparent');
+  ctx.fillStyle = bloom;
+  ctx.fillRect(x-r*1.32,y-r*1.32,r*2.64,r*2.64);
+  const surface = ctx.createRadialGradient(x-r*.48,y-r*.77,r*.015,x,y,r*1.03);
+  surface.addColorStop(0,'#fabbdb');
+  surface.addColorStop(.26,'#bf518e');
+  surface.addColorStop(.57,'#5a214a');
+  surface.addColorStop(1,'#180c20');
+  ctx.beginPath();
+  ctx.arc(x,y,r,0,Math.PI*2);
+  ctx.fillStyle = surface;
+  ctx.fill();
+  ctx.clip();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.globalAlpha = opacity * .53;
+  ctx.drawImage(fields[1],x-r,y-r,r*2,r*2);
+  ctx.globalAlpha = opacity * .8;
+  const rim = ctx.createLinearGradient(x-r,y-r,x+r,y+r);
+  rim.addColorStop(0,'#fff0fb');
+  rim.addColorStop(.55,'rgba(246,119,190,.18)');
+  rim.addColorStop(1,'transparent');
+  ctx.strokeStyle = rim;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.restore();
+}
+function render(t) {
+  const {w,h,unit} = size;
+  const travel = smooth(t);
+  const reveal = smooth((t-.30)/.40);
+  const docking = smooth((t-.57)/.39);
+  const cx = w*.53, cy = h*.47;
+  ctx.fillStyle = '#160a17';
+  ctx.fillRect(0,0,w,h);
+  for (const star of stars) {
+    const scale = 1 + travel * star.depth * .8;
+    ctx.fillStyle = 'rgba(255,222,242,' + (.09 + star.alpha*.44) + ')';
+    ctx.beginPath();
+    ctx.arc(cx + star.x*w*scale,cy + star.y*h*scale,.3 + star.depth*.95,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  fields.forEach((texture,i) => {
+    const stretch = Math.max(w,h) * (1.21 + i*.11 + travel*(.21+i*.13));
+    ctx.save();
+    ctx.translate(cx - travel*i*unit*.035, cy + travel*i*unit*.025);
+    ctx.rotate(-.23 + i*.12 + travel*(.045+i*.038));
+    ctx.globalAlpha = [.98,.63,.39][i] * (1 - reveal*.32);
+    ctx.drawImage(texture,-stretch/2,-stretch/2,stretch,stretch);
+    ctx.restore();
+  });
+  ctx.restore();
+  drawPlanet(w*.58,h*.53,unit*(.13+travel*.20),reveal);
+  const logoScale = Math.min(4.4,unit/105);
+  const x = w*.5 - arrival.offsetWidth*logoScale/2;
+  const y = h*.49 - arrival.offsetHeight*logoScale/2;
+  arrival.style.opacity = smooth((t-.35)/.32) * (1 - smooth((t-.92)/.08));
+  arrival.style.transform = 'translate(' + (x+(destination.left-x)*docking) + 'px,' + (y+(destination.top-y)*docking) + 'px) scale(' + (logoScale+(1-logoScale)*docking) + ')';
+  intro.style.opacity = 1 - smooth((t-.72)/.28);
+}
+function finish(restoreFocus = false) {
+  cancelAnimationFrame(raf);
+  intro.hidden = true;
+  if (restoreFocus) replay.focus();
+}
+function play() {
+  finish();
+  if (reduced.matches || !ctx) return;
+  resize();
+  intro.hidden = false;
+  render(0);
+  const start = performance.now();
+  function tick(now) {
+    const t = clamp((now-start)/duration);
+    render(t);
+    if (t < 1) raf = requestAnimationFrame(tick);
+    else finish(document.activeElement === skip);
+  }
+  raf = requestAnimationFrame(tick);
+}
+replay.addEventListener('click', play);
+skip.addEventListener('click', () => finish(true));
+addEventListener('resize', () => { if (!intro.hidden) resize(); });
+addEventListener('wheel', () => { if (!intro.hidden) finish(); }, {passive:true});
+addEventListener('pointerdown', event => {
+  if (!intro.hidden && event.target !== skip) finish();
+}, {passive:true});
+addEventListener('keydown', event => {
+  if (!intro.hidden && event.target !== skip) finish();
+});
+reduced.addEventListener('change', () => { if (reduced.matches) finish(document.activeElement === skip); });
+let firstVisit = true;
+try {
+  firstVisit = !sessionStorage.getItem('dofida-prototype-seen');
+  sessionStorage.setItem('dofida-prototype-seen','1');
+} catch {}
+if (firstVisit) requestAnimationFrame(play);
+</script>
+</body>
+</html>

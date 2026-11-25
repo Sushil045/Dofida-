@@ -1,0 +1,1087 @@
+// Dofida application schema. The existing studio schema remains owned by its SQL ledger.
+// Target current Prisma config style: datasource URL in prisma.config.ts.
+// auth and storage schemas are owned by Supabase, never Prisma.
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["dofida"]
+}
+
+model Profile {
+  id                            String            @id @default(uuid()) @db.Uuid
+  authUserId                    String?           @unique @db.Uuid
+  displayName                   String
+  locale                        String            @default("en")
+  timeZone                      String            @default("Asia/Kolkata")
+  staffRole                     String?
+  disabledAt                    DateTime?         @db.Timestamptz(6)
+  createdAt                     DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt                     DateTime          @updatedAt @db.Timestamptz(6)
+  version                       Int               @default(1)
+  membership_userIdRows         Membership[]      @relation("Membership_userId")
+  staffAssignment_userIdRows    StaffAssignment[] @relation("StaffAssignment_userId")
+  project_managerIdRows         Project[]         @relation("Project_managerId")
+  projectMember_userIdRows      ProjectMember[]   @relation("ProjectMember_userId")
+  briefVersion_authorIdRows     BriefVersion[]    @relation("BriefVersion_authorId")
+  quoteVersion_acceptedByIdRows QuoteVersion[]    @relation("QuoteVersion_acceptedById")
+  task_assigneeIdRows           Task[]            @relation("Task_assigneeId")
+  asset_uploadedByIdRows        Asset[]           @relation("Asset_uploadedById")
+  uploadIntent_ownerIdRows      UploadIntent[]    @relation("UploadIntent_ownerId")
+  reviewComment_authorIdRows    ReviewComment[]   @relation("ReviewComment_authorId")
+  approval_approverIdRows       Approval[]        @relation("Approval_approverId")
+  refund_requestedByIdRows      Refund[]          @relation("Refund_requestedById")
+  refund_approvedByIdRows       Refund[]          @relation("Refund_approvedById")
+  downloadGrant_userIdRows      DownloadGrant[]   @relation("DownloadGrant_userId")
+  transferSession_userIdRows    TransferSession[] @relation("TransferSession_userId")
+  message_senderIdRows          Message[]         @relation("Message_senderId")
+  notification_userIdRows       Notification[]    @relation("Notification_userId")
+  auditEvent_actorIdRows        AuditEvent[]      @relation("AuditEvent_actorId")
+  webSession_userIdRows         WebSession[]      @relation("WebSession_userId")
+
+  @@schema("dofida")
+}
+
+model Organization {
+  id                      String                @id @default(uuid()) @db.Uuid
+  legalName               String
+  billingCountry          String                @db.Char(2)
+  taxId                   String?
+  defaultCurrency         String                @db.Char(3)
+  status                  String                @default("ACTIVE")
+  createdAt               DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt               DateTime              @updatedAt @db.Timestamptz(6)
+  version                 Int                   @default(1)
+  membershipRows          Membership[]
+  invitationRows          Invitation[]
+  staffAssignmentRows     StaffAssignment[]
+  brandRows               Brand[]
+  projectRows             Project[]
+  projectMemberRows       ProjectMember[]
+  briefVersionRows        BriefVersion[]
+  quoteVersionRows        QuoteVersion[]
+  quoteLineRows           QuoteLine[]
+  milestoneRows           Milestone[]
+  taskRows                Task[]
+  deliverableRows         Deliverable[]
+  assetRows               Asset[]
+  uploadIntentRows        UploadIntent[]
+  assetVersionRows        AssetVersion[]
+  reviewCommentRows       ReviewComment[]
+  revisionRoundRows       RevisionRound[]
+  approvalRows            Approval[]
+  deliveryReleaseRows     DeliveryRelease[]
+  releaseItemRows         ReleaseItem[]
+  invoiceRows             Invoice[]
+  releaseInvoiceRows      ReleaseInvoice[]
+  paymentAttemptRows      PaymentAttempt[]
+  paymentReceiptRows      PaymentReceipt[]
+  paymentAllocationRows   PaymentAllocation[]
+  allocationReversalRows  AllocationReversal[]
+  refundRows              Refund[]
+  disputeRows             Dispute[]
+  ledgerEntryRows         LedgerEntry[]
+  downloadGrantRows       DownloadGrant[]
+  transferSessionRows     TransferSession[]
+  messageRows             Message[]
+  notificationRows        Notification[]
+  notificationAttemptRows NotificationAttempt[]
+  subscriptionRows        Subscription[]
+  subscriptionCycleRows   SubscriptionCycle[]
+  entitlementEntryRows    EntitlementEntry[]
+  aIRequestRows           AIRequest[]
+  previewJobRows          PreviewJob[]
+  auditEventRows          AuditEvent[]
+  outboxEventRows         OutboxEvent[]
+  consumerEffectRows      ConsumerEffect[]
+
+  @@schema("dofida")
+}
+
+model Membership {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  userId         String       @db.Uuid
+  role           String
+  status         String       @default("ACTIVE")
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+  version        Int          @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  userRef        Profile      @relation("Membership_userId", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, userId])
+  @@schema("dofida")
+}
+
+model Invitation {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  emailHash      String
+  tokenHash      String       @unique
+  role           String
+  expiresAt      DateTime     @db.Timestamptz(6)
+  acceptedAt     DateTime?    @db.Timestamptz(6)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+  version        Int          @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@schema("dofida")
+}
+
+model StaffAssignment {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  userId         String       @db.Uuid
+  capability     String
+  expiresAt      DateTime?    @db.Timestamptz(6)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+  version        Int          @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  userRef        Profile      @relation("StaffAssignment_userId", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, userId, capability])
+  @@schema("dofida")
+}
+
+model Brand {
+  id                 String       @id @default(uuid()) @db.Uuid
+  organizationId     String       @db.Uuid
+  name               String
+  guidelinesAssetId  String?      @db.Uuid
+  createdAt          DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime     @updatedAt @db.Timestamptz(6)
+  version            Int          @default(1)
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project_brandId    Project[]    @relation("Project_brandId")
+  guidelinesAssetRef Asset?       @relation("Brand_guidelinesAssetId", fields: [organizationId, guidelinesAssetId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@schema("dofida")
+}
+
+model Project {
+  id                        String            @id @default(uuid()) @db.Uuid
+  organizationId            String            @db.Uuid
+  reference                 String
+  title                     String
+  managerId                 String?           @db.Uuid
+  state                     String            @default("DRAFT")
+  acceptedQuoteId           String?           @db.Uuid
+  revisionAllowance         Int               @default(0)
+  revisionUsed              Int               @default(0)
+  dueAt                     DateTime?         @db.Timestamptz(6)
+  brandId                   String            @db.Uuid
+  createdAt                 DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt                 DateTime          @updatedAt @db.Timestamptz(6)
+  version                   Int               @default(1)
+  organization              Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  brand                     Brand             @relation("Project_brandId", fields: [organizationId, brandId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  projectMember_projectId   ProjectMember[]   @relation("ProjectMember_projectId")
+  briefVersion_projectId    BriefVersion[]    @relation("BriefVersion_projectId")
+  quoteVersion_projectId    QuoteVersion[]    @relation("QuoteVersion_projectId")
+  milestone_projectId       Milestone[]       @relation("Milestone_projectId")
+  task_projectId            Task[]            @relation("Task_projectId")
+  deliverable_projectId     Deliverable[]     @relation("Deliverable_projectId")
+  asset_projectId           Asset[]           @relation("Asset_projectId")
+  revisionRound_projectId   RevisionRound[]   @relation("RevisionRound_projectId")
+  deliveryRelease_projectId DeliveryRelease[] @relation("DeliveryRelease_projectId")
+  invoice_projectId         Invoice[]         @relation("Invoice_projectId")
+  message_projectId         Message[]         @relation("Message_projectId")
+  aIRequest_projectId       AIRequest[]       @relation("AIRequest_projectId")
+  managerRef                Profile?          @relation("Project_managerId", fields: [managerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  acceptedQuoteRef          QuoteVersion?     @relation("Project_acceptedQuoteId", fields: [organizationId, id, acceptedQuoteId], references: [organizationId, projectId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, reference])
+  @@index([organizationId, state, updatedAt])
+  @@index([organizationId, brandId])
+  @@schema("dofida")
+}
+
+model ProjectMember {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  userId         String       @db.Uuid
+  capability     String
+  projectId      String       @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+  version        Int          @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project        Project      @relation("ProjectMember_projectId", fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  userRef        Profile      @relation("ProjectMember_userId", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, userId, capability])
+  @@schema("dofida")
+}
+
+model BriefVersion {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  revision       Int
+  body           Json
+  provenance     String
+  authorId       String       @db.Uuid
+  submittedAt    DateTime?    @db.Timestamptz(6)
+  projectId      String       @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+  version        Int          @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project        Project      @relation("BriefVersion_projectId", fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  authorRef      Profile      @relation("BriefVersion_authorId", fields: [authorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, revision])
+  @@schema("dofida")
+}
+
+model QuoteVersion {
+  id                              String          @id @default(uuid()) @db.Uuid
+  organizationId                  String          @db.Uuid
+  revision                        Int
+  currency                        String          @db.Char(3)
+  totalMinor                      BigInt
+  depositMinor                    BigInt
+  taxMinor                        BigInt
+  terms                           Json
+  termsHash                       String          @db.Char(64)
+  status                          String          @default("DRAFT")
+  expiresAt                       DateTime        @db.Timestamptz(6)
+  acceptedAt                      DateTime?       @db.Timestamptz(6)
+  acceptedById                    String?         @db.Uuid
+  projectId                       String          @db.Uuid
+  createdAt                       DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt                       DateTime        @updatedAt @db.Timestamptz(6)
+  version                         Int             @default(1)
+  organization                    Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project                         Project         @relation("QuoteVersion_projectId", fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  quoteLine_quoteId               QuoteLine[]     @relation("QuoteLine_quoteId")
+  invoice_quoteId                 Invoice[]       @relation("Invoice_quoteId")
+  acceptedByRef                   Profile?        @relation("QuoteVersion_acceptedById", fields: [acceptedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project_acceptedQuoteIdRows     Project[]       @relation("Project_acceptedQuoteId")
+  revisionRound_quoteChangeIdRows RevisionRound[] @relation("RevisionRound_quoteChangeId")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, revision])
+  @@unique([organizationId, projectId, id])
+  @@unique([organizationId, projectId, id, currency])
+  @@schema("dofida")
+}
+
+model QuoteLine {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  description    String
+  quantity       Decimal      @db.Decimal(18, 4)
+  unitMinor      BigInt
+  taxMinor       BigInt
+  totalMinor     BigInt
+  quoteId        String       @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+  version        Int          @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  quote          QuoteVersion @relation("QuoteLine_quoteId", fields: [organizationId, quoteId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@schema("dofida")
+}
+
+model Milestone {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  title          String
+  position       Int
+  dueAt          DateTime?    @db.Timestamptz(6)
+  state          String
+  clientVisible  Boolean      @default(true)
+  projectId      String       @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+  version        Int          @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project        Project      @relation("Milestone_projectId", fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@schema("dofida")
+}
+
+model Task {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  title          String
+  assigneeId     String?      @db.Uuid
+  dueAt          DateTime?    @db.Timestamptz(6)
+  state          String
+  clientVisible  Boolean      @default(false)
+  projectId      String       @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+  version        Int          @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project        Project      @relation("Task_projectId", fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  assigneeRef    Profile?     @relation("Task_assigneeId", fields: [assigneeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, projectId, state])
+  @@schema("dofida")
+}
+
+model Deliverable {
+  id                         String         @id @default(uuid()) @db.Uuid
+  organizationId             String         @db.Uuid
+  title                      String
+  requiredForRelease         Boolean        @default(true)
+  currentVersionId           String?        @db.Uuid
+  projectId                  String         @db.Uuid
+  createdAt                  DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt                  DateTime       @updatedAt @db.Timestamptz(6)
+  version                    Int            @default(1)
+  organization               Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project                    Project        @relation("Deliverable_projectId", fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  assetVersion_deliverableId AssetVersion[] @relation("AssetVersion_deliverableId")
+  approval_deliverableId     Approval[]     @relation("Approval_deliverableId")
+  currentVersionRef          AssetVersion?  @relation("Deliverable_currentVersionId", fields: [organizationId, id, currentVersionId], references: [organizationId, deliverableId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, id, projectId])
+  @@schema("dofida")
+}
+
+model Asset {
+  id                          String         @id @default(uuid()) @db.Uuid
+  organizationId              String         @db.Uuid
+  objectKey                   String         @unique
+  bucket                      String
+  sha256                      String?        @db.Char(64)
+  bytes                       BigInt
+  mime                        String
+  scanState                   String         @default("PENDING")
+  purpose                     String
+  uploadedById                String         @db.Uuid
+  recoveryCopiedAt            DateTime?      @db.Timestamptz(6)
+  deletedAt                   DateTime?      @db.Timestamptz(6)
+  projectId                   String         @db.Uuid
+  createdAt                   DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt                   DateTime       @updatedAt @db.Timestamptz(6)
+  version                     Int            @default(1)
+  organization                Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project                     Project        @relation("Asset_projectId", fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  uploadIntent_assetId        UploadIntent[] @relation("UploadIntent_assetId")
+  assetVersion_assetId        AssetVersion[] @relation("AssetVersion_assetId")
+  releaseItem_assetId         ReleaseItem[]  @relation("ReleaseItem_assetId")
+  previewJob_assetId          PreviewJob[]   @relation("PreviewJob_assetId")
+  uploadedByRef               Profile        @relation("Asset_uploadedById", fields: [uploadedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  brand_guidelinesAssetIdRows Brand[]        @relation("Brand_guidelinesAssetId")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, id, projectId])
+  @@index([organizationId, projectId, scanState])
+  @@schema("dofida")
+}
+
+model UploadIntent {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  ownerId        String       @db.Uuid
+  maxBytes       BigInt
+  expiresAt      DateTime     @db.Timestamptz(6)
+  completedAt    DateTime?    @db.Timestamptz(6)
+  assetId        String       @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+  version        Int          @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  asset          Asset        @relation("UploadIntent_assetId", fields: [organizationId, assetId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  ownerRef       Profile      @relation("UploadIntent_ownerId", fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@schema("dofida")
+}
+
+model AssetVersion {
+  id                               String          @id @default(uuid()) @db.Uuid
+  organizationId                   String          @db.Uuid
+  projectId                        String          @db.Uuid
+  versionNumber                    Int
+  manifestHash                     String          @db.Char(64)
+  publishedAt                      DateTime?       @db.Timestamptz(6)
+  deliverableId                    String          @db.Uuid
+  assetId                          String          @db.Uuid
+  createdAt                        DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt                        DateTime        @updatedAt @db.Timestamptz(6)
+  version                          Int             @default(1)
+  organization                     Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  deliverable                      Deliverable     @relation("AssetVersion_deliverableId", fields: [organizationId, deliverableId, projectId], references: [organizationId, id, projectId], onDelete: Restrict, onUpdate: Restrict)
+  asset                            Asset           @relation("AssetVersion_assetId", fields: [organizationId, assetId, projectId], references: [organizationId, id, projectId], onDelete: Restrict, onUpdate: Restrict)
+  reviewComment_versionId          ReviewComment[] @relation("ReviewComment_versionId")
+  approval_versionId               Approval[]      @relation("Approval_versionId")
+  releaseItem_assetVersionId       ReleaseItem[]   @relation("ReleaseItem_assetVersionId")
+  deliverable_currentVersionIdRows Deliverable[]   @relation("Deliverable_currentVersionId")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, deliverableId, versionNumber])
+  @@unique([organizationId, deliverableId, id])
+  @@unique([organizationId, id, assetId])
+  @@unique([organizationId, id, assetId, projectId])
+  @@schema("dofida")
+}
+
+model ReviewComment {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  authorId        String       @db.Uuid
+  body            String
+  anchor          Json
+  visibility      String
+  resolvedAt      DateTime?    @db.Timestamptz(6)
+  editedAt        DateTime?    @db.Timestamptz(6)
+  versionId       String       @db.Uuid
+  createdAt       DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(6)
+  version         Int          @default(1)
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reviewedVersion AssetVersion @relation("ReviewComment_versionId", fields: [organizationId, versionId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  authorRef       Profile      @relation("ReviewComment_authorId", fields: [authorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, versionId, createdAt])
+  @@schema("dofida")
+}
+
+model RevisionRound {
+  id               String        @id @default(uuid()) @db.Uuid
+  organizationId   String        @db.Uuid
+  number           Int
+  request          Json
+  status           String
+  classification   String
+  clientMutationId String        @db.Uuid
+  quoteChangeId    String?       @db.Uuid
+  projectId        String        @db.Uuid
+  createdAt        DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime      @updatedAt @db.Timestamptz(6)
+  version          Int           @default(1)
+  organization     Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project          Project       @relation("RevisionRound_projectId", fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  quoteChangeRef   QuoteVersion? @relation("RevisionRound_quoteChangeId", fields: [organizationId, projectId, quoteChangeId], references: [organizationId, projectId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, number])
+  @@unique([organizationId, projectId, clientMutationId])
+  @@schema("dofida")
+}
+
+model Approval {
+  id               String       @id @default(uuid()) @db.Uuid
+  organizationId   String       @db.Uuid
+  approverId       String       @db.Uuid
+  termsHash        String       @db.Char(64)
+  clientMutationId String       @db.Uuid
+  approvedAt       DateTime     @db.Timestamptz(6)
+  revokedAt        DateTime?    @db.Timestamptz(6)
+  evidence         Json
+  deliverableId    String       @db.Uuid
+  versionId        String       @db.Uuid
+  createdAt        DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime     @updatedAt @db.Timestamptz(6)
+  version          Int          @default(1)
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  deliverable      Deliverable  @relation("Approval_deliverableId", fields: [organizationId, deliverableId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  reviewedVersion  AssetVersion @relation("Approval_versionId", fields: [organizationId, deliverableId, versionId], references: [organizationId, deliverableId, id], onDelete: Restrict, onUpdate: Restrict)
+  approverRef      Profile      @relation("Approval_approverId", fields: [approverId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, approverId, clientMutationId])
+  @@schema("dofida")
+}
+
+model DeliveryRelease {
+  id                        String            @id @default(uuid()) @db.Uuid
+  organizationId            String            @db.Uuid
+  manifestHash              String            @db.Char(64)
+  manifest                  Json
+  status                    String            @default("PACKAGING")
+  holdReason                String?
+  readyAt                   DateTime?         @db.Timestamptz(6)
+  releasedAt                DateTime?         @db.Timestamptz(6)
+  projectId                 String            @db.Uuid
+  createdAt                 DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt                 DateTime          @updatedAt @db.Timestamptz(6)
+  version                   Int               @default(1)
+  organization              Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project                   Project           @relation("DeliveryRelease_projectId", fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  releaseItem_releaseId     ReleaseItem[]     @relation("ReleaseItem_releaseId")
+  releaseInvoice_releaseId  ReleaseInvoice[]  @relation("ReleaseInvoice_releaseId")
+  downloadGrant_releaseId   DownloadGrant[]   @relation("DownloadGrant_releaseId")
+  transferSession_releaseId TransferSession[] @relation("TransferSession_releaseId")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, projectId, manifestHash])
+  @@unique([organizationId, id, projectId])
+  @@schema("dofida")
+}
+
+model ReleaseItem {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @db.Uuid
+  projectId      String          @db.Uuid
+  position       Int
+  releaseId      String          @db.Uuid
+  assetVersionId String          @db.Uuid
+  assetId        String          @db.Uuid
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(6)
+  version        Int             @default(1)
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  release        DeliveryRelease @relation("ReleaseItem_releaseId", fields: [organizationId, releaseId, projectId], references: [organizationId, id, projectId], onDelete: Restrict, onUpdate: Restrict)
+  assetVersion   AssetVersion    @relation("ReleaseItem_assetVersionId", fields: [organizationId, assetVersionId, assetId, projectId], references: [organizationId, id, assetId, projectId], onDelete: Restrict, onUpdate: Restrict)
+  asset          Asset           @relation("ReleaseItem_assetId", fields: [organizationId, assetId, projectId], references: [organizationId, id, projectId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, releaseId, assetVersionId])
+  @@schema("dofida")
+}
+
+model Invoice {
+  id                              String              @id @default(uuid()) @db.Uuid
+  organizationId                  String              @db.Uuid
+  type                            String
+  currency                        String              @db.Char(3)
+  dueMinor                        BigInt
+  state                           String              @default("DRAFT")
+  number                          String?             @unique
+  billingSnapshot                 Json
+  dueAt                           DateTime?           @db.Timestamptz(6)
+  issuedAt                        DateTime?           @db.Timestamptz(6)
+  projectId                       String              @db.Uuid
+  quoteId                         String              @db.Uuid
+  createdAt                       DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt                       DateTime            @updatedAt @db.Timestamptz(6)
+  version                         Int                 @default(1)
+  organization                    Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project                         Project             @relation("Invoice_projectId", fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  quote                           QuoteVersion        @relation("Invoice_quoteId", fields: [organizationId, projectId, quoteId, currency], references: [organizationId, projectId, id, currency], onDelete: Restrict, onUpdate: Restrict)
+  releaseInvoice_invoiceId        ReleaseInvoice[]    @relation("ReleaseInvoice_invoiceId")
+  paymentAttempt_invoiceId        PaymentAttempt[]    @relation("PaymentAttempt_invoiceId")
+  paymentAllocation_invoiceId     PaymentAllocation[] @relation("PaymentAllocation_invoiceId")
+  subscriptionCycle_invoiceIdRows SubscriptionCycle[] @relation("SubscriptionCycle_invoiceId")
+  ledgerEntries                   LedgerEntry[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, id, currency])
+  @@unique([organizationId, id, projectId])
+  @@index([organizationId, state, dueAt])
+  @@schema("dofida")
+}
+
+model ReleaseInvoice {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @db.Uuid
+  projectId      String          @db.Uuid
+  requiredMinor  BigInt
+  releaseId      String          @db.Uuid
+  invoiceId      String          @db.Uuid
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(6)
+  version        Int             @default(1)
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  release        DeliveryRelease @relation("ReleaseInvoice_releaseId", fields: [organizationId, releaseId, projectId], references: [organizationId, id, projectId], onDelete: Restrict, onUpdate: Restrict)
+  invoice        Invoice         @relation("ReleaseInvoice_invoiceId", fields: [organizationId, invoiceId, projectId], references: [organizationId, id, projectId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, releaseId, invoiceId])
+  @@schema("dofida")
+}
+
+model PaymentAttempt {
+  id                       String           @id @default(uuid()) @db.Uuid
+  organizationId           String           @db.Uuid
+  provider                 String
+  providerOrderId          String?
+  amountMinor              BigInt
+  currency                 String           @db.Char(3)
+  state                    String           @default("CREATED")
+  idempotencyKey           String
+  requestHash              String           @db.Char(64)
+  lastCheckedAt            DateTime?        @db.Timestamptz(6)
+  invoiceId                String           @db.Uuid
+  createdAt                DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt                DateTime         @updatedAt @db.Timestamptz(6)
+  version                  Int              @default(1)
+  organization             Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  invoice                  Invoice          @relation("PaymentAttempt_invoiceId", fields: [organizationId, invoiceId, currency], references: [organizationId, id, currency], onDelete: Restrict, onUpdate: Restrict)
+  paymentReceipt_attemptId PaymentReceipt[] @relation("PaymentReceipt_attemptId")
+
+  @@unique([organizationId, id])
+  @@unique([provider, providerOrderId])
+  @@unique([organizationId, invoiceId, idempotencyKey])
+  @@unique([organizationId, id, currency, provider])
+  @@schema("dofida")
+}
+
+model PaymentReceipt {
+  id                          String              @id @default(uuid()) @db.Uuid
+  organizationId              String              @db.Uuid
+  provider                    String
+  providerPaymentId           String
+  grossMinor                  BigInt
+  currency                    String              @db.Char(3)
+  state                       String
+  verifiedAt                  DateTime            @db.Timestamptz(6)
+  settlementFacts             Json?
+  attemptId                   String              @db.Uuid
+  createdAt                   DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt                   DateTime            @updatedAt @db.Timestamptz(6)
+  version                     Int                 @default(1)
+  organization                Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  attempt                     PaymentAttempt      @relation("PaymentReceipt_attemptId", fields: [organizationId, attemptId, currency, provider], references: [organizationId, id, currency, provider], onDelete: Restrict, onUpdate: Restrict)
+  paymentAllocation_receiptId PaymentAllocation[] @relation("PaymentAllocation_receiptId")
+  refund_receiptId            Refund[]            @relation("Refund_receiptId")
+  dispute_receiptId           Dispute[]           @relation("Dispute_receiptId")
+  ledgerEntries               LedgerEntry[]
+
+  @@unique([organizationId, id])
+  @@unique([provider, providerPaymentId])
+  @@unique([organizationId, id, currency])
+  @@schema("dofida")
+}
+
+model PaymentAllocation {
+  id                              String               @id @default(uuid()) @db.Uuid
+  organizationId                  String               @db.Uuid
+  amountMinor                     BigInt
+  currency                        String               @db.Char(3)
+  receiptId                       String               @db.Uuid
+  invoiceId                       String               @db.Uuid
+  createdAt                       DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt                       DateTime             @updatedAt @db.Timestamptz(6)
+  version                         Int                  @default(1)
+  organization                    Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  receipt                         PaymentReceipt       @relation("PaymentAllocation_receiptId", fields: [organizationId, receiptId, currency], references: [organizationId, id, currency], onDelete: Restrict, onUpdate: Restrict)
+  invoice                         Invoice              @relation("PaymentAllocation_invoiceId", fields: [organizationId, invoiceId, currency], references: [organizationId, id, currency], onDelete: Restrict, onUpdate: Restrict)
+  allocationReversal_allocationId AllocationReversal[] @relation("AllocationReversal_allocationId")
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, receiptId, invoiceId])
+  @@schema("dofida")
+}
+
+model AllocationReversal {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @db.Uuid
+  provider       String
+  adjustmentKey  String
+  amountMinor    BigInt
+  reason         String
+  effectiveAt    DateTime          @db.Timestamptz(6)
+  allocationId   String            @db.Uuid
+  createdAt      DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @db.Timestamptz(6)
+  version        Int               @default(1)
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  allocation     PaymentAllocation @relation("AllocationReversal_allocationId", fields: [organizationId, allocationId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, provider, adjustmentKey, allocationId])
+  @@schema("dofida")
+}
+
+model Refund {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @db.Uuid
+  amountMinor    BigInt
+  providerRef    String?
+  state          String
+  reason         String
+  requestedById  String         @db.Uuid
+  approvedById   String?        @db.Uuid
+  idempotencyKey String
+  receiptId      String         @db.Uuid
+  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(6)
+  version        Int            @default(1)
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  receipt        PaymentReceipt @relation("Refund_receiptId", fields: [organizationId, receiptId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  requestedByRef Profile        @relation("Refund_requestedById", fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  approvedByRef  Profile?       @relation("Refund_approvedById", fields: [approvedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, receiptId, idempotencyKey])
+  @@schema("dofida")
+}
+
+model Dispute {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @db.Uuid
+  providerRef    String         @unique
+  amountMinor    BigInt
+  state          String
+  reason         String
+  responseDueAt  DateTime?      @db.Timestamptz(6)
+  receiptId      String         @db.Uuid
+  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(6)
+  version        Int            @default(1)
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  receipt        PaymentReceipt @relation("Dispute_receiptId", fields: [organizationId, receiptId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@schema("dofida")
+}
+
+model LedgerEntry {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @db.Uuid
+  batchId        String          @db.Uuid
+  account        String
+  side           String
+  amountMinor    BigInt
+  currency       String          @db.Char(3)
+  invoiceId      String?         @db.Uuid
+  receiptId      String?         @db.Uuid
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(6)
+  version        Int             @default(1)
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  invoice        Invoice?        @relation(fields: [organizationId, invoiceId, currency], references: [organizationId, id, currency], onDelete: Restrict, onUpdate: Restrict)
+  receipt        PaymentReceipt? @relation(fields: [organizationId, receiptId, currency], references: [organizationId, id, currency], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, batchId])
+  @@schema("dofida")
+}
+
+model DownloadGrant {
+  id                      String            @id @default(uuid()) @db.Uuid
+  organizationId          String            @db.Uuid
+  userId                  String            @db.Uuid
+  tokenHash               String            @unique
+  expiresAt               DateTime          @db.Timestamptz(6)
+  redeemedAt              DateTime?         @db.Timestamptz(6)
+  clientMutationId        String            @db.Uuid
+  releaseId               String            @db.Uuid
+  createdAt               DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt               DateTime          @updatedAt @db.Timestamptz(6)
+  version                 Int               @default(1)
+  organization            Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  release                 DeliveryRelease   @relation("DownloadGrant_releaseId", fields: [organizationId, releaseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  transferSession_grantId TransferSession[] @relation("TransferSession_grantId")
+  userRef                 Profile           @relation("DownloadGrant_userId", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, userId, clientMutationId])
+  @@unique([organizationId, id, releaseId, userId])
+  @@schema("dofida")
+}
+
+model TransferSession {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @db.Uuid
+  userId         String          @db.Uuid
+  expiresAt      DateTime        @db.Timestamptz(6)
+  revokedAt      DateTime?       @db.Timestamptz(6)
+  startedAt      DateTime?       @db.Timestamptz(6)
+  completedAt    DateTime?       @db.Timestamptz(6)
+  grantId        String          @db.Uuid
+  releaseId      String          @db.Uuid
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(6)
+  version        Int             @default(1)
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  grant          DownloadGrant   @relation("TransferSession_grantId", fields: [organizationId, grantId, releaseId, userId], references: [organizationId, id, releaseId, userId], onDelete: Restrict, onUpdate: Restrict)
+  release        DeliveryRelease @relation("TransferSession_releaseId", fields: [organizationId, releaseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  userRef        Profile         @relation("TransferSession_userId", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, grantId])
+  @@schema("dofida")
+}
+
+model Message {
+  id               String       @id @default(uuid()) @db.Uuid
+  organizationId   String       @db.Uuid
+  senderId         String       @db.Uuid
+  visibility       String
+  body             String
+  clientMutationId String       @db.Uuid
+  attachments      Json
+  projectId        String       @db.Uuid
+  createdAt        DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime     @updatedAt @db.Timestamptz(6)
+  version          Int          @default(1)
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project          Project      @relation("Message_projectId", fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  senderRef        Profile      @relation("Message_senderId", fields: [senderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, senderId, clientMutationId])
+  @@index([organizationId, projectId, createdAt])
+  @@schema("dofida")
+}
+
+model Notification {
+  id                                 String                @id @default(uuid()) @db.Uuid
+  organizationId                     String                @db.Uuid
+  userId                             String                @db.Uuid
+  eventId                            String                @db.Uuid
+  channel                            String
+  payload                            Json
+  readAt                             DateTime?             @db.Timestamptz(6)
+  createdAt                          DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt                          DateTime              @updatedAt @db.Timestamptz(6)
+  version                            Int                   @default(1)
+  organization                       Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  notificationAttempt_notificationId NotificationAttempt[] @relation("NotificationAttempt_notificationId")
+  userRef                            Profile               @relation("Notification_userId", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  eventRef                           OutboxEvent           @relation("Notification_eventId", fields: [organizationId, eventId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, userId, eventId, channel])
+  @@schema("dofida")
+}
+
+model NotificationAttempt {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  providerRef    String?
+  state          String
+  attempt        Int
+  errorCode      String?
+  notificationId String       @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+  version        Int          @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  notification   Notification @relation("NotificationAttempt_notificationId", fields: [organizationId, notificationId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, notificationId, attempt])
+  @@schema("dofida")
+}
+
+model PlanVersion {
+  id                             String         @id @default(uuid()) @db.Uuid
+  planKey                        String
+  revision                       Int
+  currency                       String         @db.Char(3)
+  priceMinor                     BigInt
+  interval                       String
+  entitlements                   Json
+  publishedAt                    DateTime?      @db.Timestamptz(6)
+  createdAt                      DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt                      DateTime       @updatedAt @db.Timestamptz(6)
+  version                        Int            @default(1)
+  subscription_planVersionIdRows Subscription[] @relation("Subscription_planVersionId")
+
+  @@unique([planKey, revision])
+  @@schema("dofida")
+}
+
+model Subscription {
+  id                               String              @id @default(uuid()) @db.Uuid
+  organizationId                   String              @db.Uuid
+  planVersionId                    String              @db.Uuid
+  provider                         String
+  providerSubscriptionId           String?
+  status                           String
+  periodStart                      DateTime?           @db.Timestamptz(6)
+  periodEnd                        DateTime?           @db.Timestamptz(6)
+  cancelAtPeriodEnd                Boolean             @default(false)
+  createdAt                        DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt                        DateTime            @updatedAt @db.Timestamptz(6)
+  version                          Int                 @default(1)
+  organization                     Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  subscriptionCycle_subscriptionId SubscriptionCycle[] @relation("SubscriptionCycle_subscriptionId")
+  planVersionRef                   PlanVersion         @relation("Subscription_planVersionId", fields: [planVersionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([provider, providerSubscriptionId])
+  @@schema("dofida")
+}
+
+model SubscriptionCycle {
+  id                                   String             @id @default(uuid()) @db.Uuid
+  organizationId                       String             @db.Uuid
+  invoiceId                            String?            @db.Uuid
+  startsAt                             DateTime           @db.Timestamptz(6)
+  endsAt                               DateTime           @db.Timestamptz(6)
+  credits                              Int
+  state                                String
+  subscriptionId                       String             @db.Uuid
+  createdAt                            DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt                            DateTime           @updatedAt @db.Timestamptz(6)
+  version                              Int                @default(1)
+  organization                         Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  subscription                         Subscription       @relation("SubscriptionCycle_subscriptionId", fields: [organizationId, subscriptionId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  entitlementEntry_subscriptionCycleId EntitlementEntry[] @relation("EntitlementEntry_subscriptionCycleId")
+  invoiceRef                           Invoice?           @relation("SubscriptionCycle_invoiceId", fields: [organizationId, invoiceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, subscriptionId, startsAt])
+  @@schema("dofida")
+}
+
+model EntitlementEntry {
+  id                  String            @id @default(uuid()) @db.Uuid
+  organizationId      String            @db.Uuid
+  sourceKey           String
+  units               Int
+  reason              String
+  subscriptionCycleId String            @db.Uuid
+  createdAt           DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime          @updatedAt @db.Timestamptz(6)
+  version             Int               @default(1)
+  organization        Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  subscriptionCycle   SubscriptionCycle @relation("EntitlementEntry_subscriptionCycleId", fields: [organizationId, subscriptionCycleId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, sourceKey])
+  @@schema("dofida")
+}
+
+model AIRequest {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  promptVersion  String
+  model          String
+  consentAt      DateTime     @db.Timestamptz(6)
+  state          String
+  costMicros     BigInt       @default(0)
+  redactedInput  Json
+  output         Json?
+  projectId      String       @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+  version        Int          @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project        Project      @relation("AIRequest_projectId", fields: [organizationId, projectId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@schema("dofida")
+}
+
+model PreviewJob {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  kind           String
+  state          String
+  settings       Json
+  resultManifest Json?
+  failureCode    String?
+  assetId        String       @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+  version        Int          @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  asset          Asset        @relation("PreviewJob_assetId", fields: [organizationId, assetId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@schema("dofida")
+}
+
+model AuditEvent {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  actorId        String?      @db.Uuid
+  action         String
+  targetType     String
+  targetId       String?
+  reason         String?
+  traceId        String
+  metadata       Json
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+  version        Int          @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actorRef       Profile?     @relation("AuditEvent_actorId", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, createdAt])
+  @@schema("dofida")
+}
+
+model OutboxEvent {
+  id                         String           @id @default(uuid()) @db.Uuid
+  organizationId             String           @db.Uuid
+  eventType                  String
+  payloadVersion             Int
+  payload                    Json
+  publishedAt                DateTime?        @db.Timestamptz(6)
+  leaseUntil                 DateTime?        @db.Timestamptz(6)
+  createdAt                  DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt                  DateTime         @updatedAt @db.Timestamptz(6)
+  version                    Int              @default(1)
+  organization               Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  consumerEffect_eventIdRows ConsumerEffect[] @relation("ConsumerEffect_eventId")
+  notification_eventIdRows   Notification[]   @relation("Notification_eventId")
+
+  @@unique([organizationId, id])
+  @@index([organizationId, publishedAt, createdAt])
+  @@schema("dofida")
+}
+
+model WebhookInbox {
+  id               String    @id @default(uuid()) @db.Uuid
+  provider         String
+  eventKey         String
+  bodyHash         String    @db.Char(64)
+  encryptedPayload Bytes
+  processedAt      DateTime? @db.Timestamptz(6)
+  failureCode      String?
+  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(6)
+  version          Int       @default(1)
+
+  @@unique([provider, eventKey])
+  @@index([processedAt, createdAt])
+  @@schema("dofida")
+}
+
+model ConsumerEffect {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  consumer       String
+  eventId        String       @db.Uuid
+  effectKey      String
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+  version        Int          @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  eventRef       OutboxEvent  @relation("ConsumerEffect_eventId", fields: [organizationId, eventId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, consumer, eventId, effectKey])
+  @@schema("dofida")
+}
+
+model WebSession {
+  id                    String    @id @default(uuid()) @db.Uuid
+  userId                String    @db.Uuid
+  sessionTokenHash      String    @unique
+  encryptedRefreshToken Bytes
+  encryptedAccessToken  Bytes
+  aal                   String
+  csrfTokenHash         String
+  idleExpiresAt         DateTime  @db.Timestamptz(6)
+  absoluteExpiresAt     DateTime  @db.Timestamptz(6)
+  revokedAt             DateTime? @db.Timestamptz(6)
+  refreshLeaseUntil     DateTime? @db.Timestamptz(6)
+  createdAt             DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(6)
+  version               Int       @default(1)
+  userRef               Profile   @relation("WebSession_userId", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@schema("dofida")
+}

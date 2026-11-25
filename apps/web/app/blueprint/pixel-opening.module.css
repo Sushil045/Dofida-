@@ -1,0 +1,28 @@
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+}
+
+.opening canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.opening span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #21182b;
+  font: 700 clamp(1.65rem, 5vw, 2.5rem)/1 var(--font-display, system-ui);
+  letter-spacing: -.07em;
+  opacity: var(--wordmark-opacity, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opening { display: none; }
+}
