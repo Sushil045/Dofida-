@@ -6,6 +6,7 @@ import { projects } from "../../src/data";
 import { DeliverableExplorer, ExampleDelivery, FeaturedWork } from "./HomeShowcases";
 import styles from "./home.module.css";
 import EditorialHeader from "./EditorialHeader";
+import { rateGroups } from "./pricing/rates";
 
 const services = [
   { title: "Improve a product listing", description: "Product images and feature graphics that make the details clear.", href: "/services/listing-images" },
@@ -24,6 +25,7 @@ export default function Blueprint() {
   const [divider, setDivider] = useState(50);
   const [serviceIndex, setServiceIndex] = useState(0);
   const selectedService = services[serviceIndex];
+  const startingPrice = rateGroups[0].rates.find(([id]) => selectedService.href === `/services/${id}`)?.[2];
   const tagline = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -60,6 +62,11 @@ export default function Blueprint() {
           </div>
           <figure className={styles.study}>
             <div className={styles.artwork}
+              onPointerMove={event => {
+                if (event.pointerType !== "mouse") return;
+                const bounds = event.currentTarget.getBoundingClientRect();
+                if (bounds.width) setDivider(Math.round(Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)) * 100));
+              }}
               style={{ "--comparison-divider": `${divider}%` } as CSSProperties}>
               <img src="/assets/hero-soft-form-before.webp"
                 alt="Plain studio packshot of the Soft Form lavender pump bottle"
@@ -105,17 +112,18 @@ export default function Blueprint() {
               {services.map((service, index) => (
                 <button key={service.href} type="button" aria-pressed={index === serviceIndex}
                   onClick={() => setServiceIndex(index)}>
-                  {service.title}<span aria-hidden="true">↗</span>
+                  {service.title}
                 </button>
               ))}
             </div>
             <div className={styles.serviceDetail} aria-live="polite">
               <h3 key={selectedService.href}>{selectedService.title}</h3>
               <p>{selectedService.description}</p>
+              {startingPrice && <p>From {startingPrice} USD</p>}
               <a className={styles.textLink} href={selectedService.href}>Explore this service</a>
             </div>
           </div>
-          <DeliverableExplorer />
+          <DeliverableExplorer key={serviceIndex} initialSelection={serviceIndex === 1 ? 2 : 0} />
         </section>
 
         <section className={styles.section} aria-labelledby="process-title">

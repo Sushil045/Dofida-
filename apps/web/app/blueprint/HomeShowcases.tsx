@@ -5,6 +5,13 @@ import { projects } from "../../src/data";
 import styles from "./showcases.module.css";
 
 const product = projects[0];
+const featuredProjects = [{
+  slug: "fortune-dishwasher",
+  title: "Fortune dishwasher detergent",
+  category: "Listing graphics and A+ content",
+  image: "/assets/work-collection/fortune-dishwasher/01.webp",
+  alt: "Fortune dishwasher detergent listing artwork",
+}, ...projects];
 
 const deliverables = [
   {
@@ -54,7 +61,7 @@ function ProductComposition({ item }: { item: Deliverable }) {
 
 export function FeaturedWork() {
   const [selected, select] = useState(0);
-  const project = projects[selected];
+  const project = featuredProjects[selected];
   const [showReveal, setShowReveal] = useState(false);
   function choose(index: number) {
     if (index === selected) return;
@@ -64,14 +71,14 @@ export function FeaturedWork() {
 
   return (
     <div className={styles.featured}>
-      <div className={styles.projectIndex} role="group" aria-label="Choose a featured concept">
-        {projects.map((item, index) => (
+      <div className={styles.projectIndex} role="group" aria-label="Choose a featured project">
+        {featuredProjects.map((item, index) => (
           <button key={item.slug} type="button" aria-pressed={index === selected}
             onPointerEnter={(event) => {
               if (event.pointerType === "mouse") choose(index);
             }}
             onFocus={() => choose(index)} onClick={() => choose(index)}>
-            <span>{item.title}<small>{item.category}</small></span><span aria-hidden="true">↗</span>
+            <span>{item.title}<small>{item.category}</small></span>
           </button>
         ))}
       </div>
@@ -84,7 +91,7 @@ export function FeaturedWork() {
           </div>
         </a>
         <div className={styles.projectNote}>
-          <div><h3 id="featured-project-title">{project.title}</h3><p>Studio concept</p></div>
+          <div><h3 id="featured-project-title">{project.title}</h3><p>{selected === 0 ? "Artwork by the designer" : "Studio concept"}</p></div>
           <a className={styles.detailLink} href={`/blueprint/work/${project.slug}`}>Read case study <span aria-hidden="true">↗</span></a>
         </div>
       </article>
@@ -92,8 +99,8 @@ export function FeaturedWork() {
   );
 }
 
-export function DeliverableExplorer() {
-  const [selected, select] = useState(0);
+export function DeliverableExplorer({ initialSelection = 0 }: { initialSelection?: number }) {
+  const [selected, select] = useState(initialSelection);
   const item = deliverables[selected];
 
   return (

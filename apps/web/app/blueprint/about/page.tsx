@@ -35,7 +35,7 @@ export default function AboutPage() {
             <h1>the designer <em>Gour.</em></h1>
             <p>the designer founded Dofida, an India-based creative studio for brands selling online. She has three years of graphic design experience and has worked with international clients on product listings, storefront graphics and campaigns.</p>
             <div className={styles.profileLinks}>
-              <a className={home.button} href="/blueprint/work">See her work</a>
+              <a className={home.button} href="/blueprint/work/fortune-dishwasher">See the Fortune project</a>
               <a className={styles.profileLink} href="[profile link removed]">the designer on LinkedIn</a>
             </div>
           </div>

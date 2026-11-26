@@ -22,6 +22,13 @@ const categories = {
   operations: { title: "Commerce operations", description: "Set up the workflows customers rely on after purchase." },
 } as const;
 
+const examples: Partial<Record<string, string>> = {
+  "listing-images": "fortune-dishwasher",
+  "a-plus": "demezcla-clay-mask",
+  "posters-banners": "brahm-aura",
+  "product-films": "kinetic-form",
+};
+
 export default function ServicesPage() {
   return (
     <div className={home.page}>
@@ -58,6 +65,7 @@ export default function ServicesPage() {
                         <div><h4>What we need from you</h4><p>{service.input}</p>
                           <div className={styles.rowActions}>
                             <a className={home.textLink} href={`/services/${service.id}`} aria-label={`View details for ${service.title}`}>Service details</a>
+                            {examples[service.id] && <a className={home.textLink} href={`/blueprint/work/${examples[service.id]}`} aria-label={`See an example of ${service.title}`}>See example</a>}
                             <a className={styles.briefAction} href={`/start?service=${service.id}`} aria-label={`Start a brief for ${service.title}`}>Start brief <span aria-hidden="true">↗</span></a>
                           </div>
                         </div>
