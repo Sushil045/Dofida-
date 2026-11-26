@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent } from "react";
 
-export function InquiryForm() {
+export function InquiryForm({ brief }: { brief?: string } = {}) {
   const submitting = useRef(false);
+  const attempt = useRef<{ email: string; message: string; key: string } | undefined>(undefined);
   const [state, setState] = useState<"idle" | "sending" | "received">("idle");
   const [error, setError] = useState("");
 
@@ -14,12 +15,18 @@ export function InquiryForm() {
     setState("sending");
     setError("");
     try {
+      const email = String(input.get("email") ?? "").trim().toLowerCase();
+      const message = (brief ?? String(input.get("message") ?? "")).trim();
+      if (attempt.current?.email !== email || attempt.current?.message !== message) {
+        attempt.current = { email, message, key: crypto.randomUUID() };
+      }
       const response = await fetch("/api/enquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: String(input.get("email") ?? ""),
-          message: String(input.get("message") ?? ""),
+          email,
+          message,
+          requestId: attempt.current.key,
           website: String(input.get("website") ?? ""),
         }),
       });
@@ -45,13 +52,13 @@ export function InquiryForm() {
         Email
         <input name="email" type="email" autoComplete="email" maxLength={254} required />
       </label>
-      <label className="catalog-field">
+      {!brief && <label className="catalog-field">
         What are you working on?
         <textarea name="message" rows={5} minLength={10} maxLength={3000} required />
-      </label>
+      </label>}
       <div hidden><input name="website" tabIndex={-1} autoComplete="off" /></div>
-      <button className="button primary" type="submit" disabled={state === "sending"}>
-        {state === "sending" ? "Sending…" : "Send inquiry"}
+      <button className="button primary" type="submit" disabled={state !== "idle"}>
+        {state === "sending" ? "Sending…" : brief ? "Send project brief" : "Send inquiry"}
       </button>
       {error && <p role="alert">{error}</p>}
       {state === "received" && <p role="status">Your inquiry was received.</p>}

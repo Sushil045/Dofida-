@@ -4,6 +4,10 @@ Last updated: 2026-11-06 (Asia/Calcutta)
 
 ## Active roadmap summary
 
+- 2026-11-26 execution authorized in master prompt order, with Git updates. Start with pricing and brief intake, then homepage and public navigation, then client portal and release verification. See the customer experience review and master prompt PDF.
+
+- 2026-11-26 scope update: customer-facing interaction audit and documented proposals requested. See [customer experience review](docs/dofida-customer-experience-review.md). Implementation priorities await selection; acceptance baseline remains 57/88.
+
 - **Separate project, Shattered Seas (2026-11-25):** User set a one-month goal for the Roblox game and a reusable production workflow for future Roblox titles. Proposed month-end target is a closed-test build. Week 1: ship movement and station prototype. Week 2: two-ship match loop. Week 3: mobile and no-voice playtests, then third-ship validation if ready. Week 4: stabilize the build and verify the reusable workflow in a clean place. This scope change applies to the Roblox project. Dofida acceptance baseline remains 57/88.
 
 - **Start a Project hierarchy and deadline (approved):** Group deliverables by service. Custom quotes support multiple services; standard packages keep included deliverables and allow additional services. Optional preferred deadline goes into review and the downloaded draft. Scope ceiling is 50 deliverable lines.

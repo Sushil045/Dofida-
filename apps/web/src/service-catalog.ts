@@ -82,6 +82,18 @@ export function deliveryFormats(serviceId: CatalogService["id"], output: string)
   return [proposalFormat, ...(suppliedFormats[serviceId] ?? [])];
 }
 
+export const listingBundles = [
+  { id: "listing-image-pack", version: 1, title: "5-image listing pack", price: "$179.40", lines: [
+    { serviceId: "listing-images", output: "Main image", quantity: 1, format: proposalFormat },
+    { serviceId: "listing-images", output: "Feature graphic", quantity: 4, format: proposalFormat },
+  ] },
+  { id: "listing-and-a-plus-pack", version: 1, title: "Listing visuals + A+ Content", price: "From $449.40", lines: [
+    { serviceId: "listing-images", output: "Main image", quantity: 1, format: proposalFormat },
+    { serviceId: "listing-images", output: "Feature graphic", quantity: 4, format: proposalFormat },
+    { serviceId: "a-plus", output: "A+ module", quantity: 3, format: proposalFormat },
+  ] },
+] as const;
+
 export const standardPackages = [
   { id: "listing-image-scope", version: 1, title: "Listing image scope", lines: [{ serviceId: "listing-images", output: "Main image", quantity: 1, format: proposalFormat }, { serviceId: "listing-images", output: "Feature graphic", quantity: 1, format: proposalFormat }] },
   { id: "a-plus-scope", version: 1, title: "A+ content scope", lines: [{ serviceId: "a-plus", output: "A+ module", quantity: 1, format: proposalFormat }, { serviceId: "a-plus", output: "Feature infographic", quantity: 1, format: proposalFormat }] },
@@ -101,6 +113,7 @@ export const standardPackages = [
     { serviceId: "returns", output: "Returns intake", quantity: 1, format: proposalFormat },
     { serviceId: "returns", output: "Inspection workflow", quantity: 1, format: proposalFormat },
   ] },
+  ...listingBundles,
 ] as const;
 
 const packageCategoryTitles = {

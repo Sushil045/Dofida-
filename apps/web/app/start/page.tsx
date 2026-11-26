@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ScopeBuilder } from "../../src/ScopeBuilder";
 import StudioShell from "../blueprint/StudioShell";
+import { fetchPublicApi } from "../public-api";
 
 export const metadata: Metadata = {
   title: "Start a project",
@@ -8,10 +9,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-export default function StartPage() {
+export default async function StartPage() {
+  const contact = await fetchPublicApi("/contact");
   return (
     <StudioShell>
-      <ScopeBuilder editorial />
+      <ScopeBuilder editorial inquiryAvailable={contact?.ok === true} />
     </StudioShell>
   );
 }

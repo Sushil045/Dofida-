@@ -1,6 +1,7 @@
 import StudioFooter from "../StudioFooter";
 import type { Metadata } from "next";
 import { rateGroups } from "./rates";
+import { listingBundles } from "../../../src/service-catalog";
 import EditorialHeader from "../EditorialHeader";
 import home from "../home.module.css";
 import "../home-utilities.css";
@@ -33,16 +34,13 @@ export default function PricingPage() {
         </nav>
         <section className={styles.scopes} aria-label="Bundles and custom projects">
           <div className="df:grid df:grid-cols-1 df:md:grid-cols-3">
-            <article className={styles.scope}>
-              <h2>5-image listing pack</h2>
-              <p><strong>$179.40</strong></p>
-              <a className={styles.action} href="/contact" aria-label="Ask about the 5-image listing pack">Ask about this bundle <span className={styles.arrow} aria-hidden="true" /></a>
-            </article>
-            <article className={styles.scope}>
-              <h2>Listing visuals + A+ Content</h2>
-              <p>From <strong>$449.40</strong></p>
-              <a className={styles.action} href="/contact" aria-label="Ask about the listing visuals and A+ Content bundle">Ask about this bundle <span className={styles.arrow} aria-hidden="true" /></a>
-            </article>
+            {listingBundles.map(bundle => (
+              <article className={styles.scope} key={bundle.id}>
+                <h2>{bundle.title}</h2>
+                <p><strong>{bundle.price}</strong></p>
+                <a className={styles.action} href={`/start?package=${bundle.id}`} aria-label={`Start with ${bundle.title}`}>Start with this pack <span className={styles.arrow} aria-hidden="true" /></a>
+              </article>
+            ))}
             <article className={styles.scope}>
               <h2>Custom project</h2>
               <p>Combine services in one quote.</p>

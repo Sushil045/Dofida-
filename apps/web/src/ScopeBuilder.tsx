@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { InquiryForm } from "./InquiryForm";
 import { calculateScope, maxScopeLines, type DisplayCurrency, type ScopeInput, type ScopeLine } from "./catalog-scope";
-import { catalog, catalogServices, deliveryFormats, getCatalogService, proposalFormat, standardPackageGroups, standardPackages } from "./service-catalog";
+import { catalog, catalogServices, deliveryFormats, getCatalogService, listingBundles, proposalFormat, standardPackageGroups, standardPackages } from "./service-catalog";
 
 const storageKey = "dofida:scope-draft:v1";
-const firstLine = { serviceId: "listing-images", output: "Main image", format: proposalFormat, quantity: 1 };
-const initial: ScopeInput = { mode: "custom", currency: "USD", lines: [{ ...firstLine }] };
+const initial: ScopeInput = { mode: "custom", currency: "USD", lines: [] };
 type Scope = ReturnType<typeof calculateScope>;
 
-export function ScopeBuilder({ editorial = false }: { editorial?: boolean }) {
+export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { editorial?: boolean; inquiryAvailable?: boolean }) {
   const [draft, setDraft] = useState<ScopeInput>(initial);
   const [review, setReview] = useState<Scope | null>(null);
   const [notes, setNotes] = useState("");
@@ -38,13 +38,13 @@ export function ScopeBuilder({ editorial = false }: { editorial?: boolean }) {
     const params = new URLSearchParams(location.search);
     const service = getCatalogService(params.get("service") ?? "");
     const selectedPackage = standardPackages.find(item => item.id === params.get("package"));
-    if (selectedPackage) {
+    if (selectedPackage && !(restored.mode === "standard" && restored.packageId === selectedPackage.id)) {
       restored = { mode: "standard", currency: restored.currency, packageId: selectedPackage.id, version: selectedPackage.version };
     } else if (params.get("mode") === "custom" && restored.mode === "standard") {
       const { packageId } = restored;
       const offer = standardPackages.find(item => item.id === packageId);
       restored = { mode: "custom", currency: restored.currency, deadline: restored.deadline,
-        lines: [...(offer?.lines ?? [firstLine]), ...(restored.addOns ?? [])] };
+        lines: [...(offer?.lines ?? []), ...(restored.addOns ?? [])] };
     } else if (service) {
       const lines = restored.mode === "custom" && restored !== initial ? restored.lines : [];
       restored = {
@@ -82,7 +82,7 @@ export function ScopeBuilder({ editorial = false }: { editorial?: boolean }) {
       return;
     }
     const offer = draft.mode === "standard" && standardPackages.find(item => item.id === draft.packageId);
-    const lines = offer && draft.mode === "standard" ? [...offer.lines, ...(draft.addOns ?? [])] : [{ ...firstLine }];
+    const lines = offer && draft.mode === "standard" ? [...offer.lines, ...(draft.addOns ?? [])] : [];
     change({ mode, currency: draft.currency, deadline: draft.deadline, lines });
   }
 
@@ -118,17 +118,21 @@ export function ScopeBuilder({ editorial = false }: { editorial?: boolean }) {
     }
   }
 
-  function download() {
-    if (!review) return;
+  function briefText() {
+    if (!review) return "";
     const lines = review.lines.map(line => `- ${line.quantity} × ${line.output} (${line.title}) · ${line.format}`);
-    const body = [
-      "DOFIDA — Project brief", "Local draft · not submitted", "",
+    return [
       review.package ? `${review.package.title} · version ${review.package.version}` : "Custom proposal",
+      ...(bundle ? [`Advertised package price (USD): ${bundle.price}. Extras are quoted separately.`] : []),
       `Display currency preference: ${review.currency}`, ...lines, "",
       ...(review.deadline ? [`Preferred deadline: ${review.deadline}`] : []),
       "Pricing, deposit, timing, rights and revisions are to be agreed.",
       ...(notes.trim() ? ["", notes.trim()] : []),
     ].join("\n");
+  }
+
+  function download() {
+    const body = `DOFIDA — Project brief\nLocal draft · not submitted\n\n${briefText()}`;
     const url = URL.createObjectURL(new Blob([body], { type: "text/plain;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
@@ -139,6 +143,7 @@ export function ScopeBuilder({ editorial = false }: { editorial?: boolean }) {
   }
 
   const offer = draft.mode === "standard" ? standardPackages.find(item => item.id === draft.packageId) : undefined;
+  const bundle = listingBundles.find(item => item.id === offer?.id);
   const editableLines = draft.mode === "custom" ? draft.lines : draft.addOns ?? [];
   const included = offer?.lines ?? [];
   const totalLines = [...included, ...editableLines];
@@ -187,7 +192,7 @@ export function ScopeBuilder({ editorial = false }: { editorial?: boolean }) {
               <ul className="scope-deliverables">
                 {offer.lines.map(line => <li key={line.output}>{line.quantity} × {line.output}</li>)}
               </ul>
-              <p>Available by quote.</p>
+              <p>{bundle ? `${bundle.price} USD · Extras quoted separately.` : "Available by quote."}</p>
             </>
           ) : null}
           <div className="scope-lines">
@@ -230,7 +235,7 @@ export function ScopeBuilder({ editorial = false }: { editorial?: boolean }) {
             })}
             <div className="scope-add-service">
               <label className="catalog-field">
-                {draft.mode === "standard" ? "Additional service" : "Choose another service"}
+                {draft.mode === "standard" ? "Additional service" : totalLines.length ? "Choose another service" : "What are you making?"}
                 <select value={serviceToAdd} onChange={event => setServiceToAdd(event.target.value)}>
                   <option value="">Select a service</option>
                   {catalog.map((group) => {
@@ -271,13 +276,14 @@ export function ScopeBuilder({ editorial = false }: { editorial?: boolean }) {
             Timing or revision needs (optional)
             <textarea rows={3} maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} />
           </label>}
-          {!editorial && <button className="button primary" type="submit" disabled={busy}>{busy ? "Preparing…" : "Prepare project brief"}</button>}
+          {!editorial && <button className="button primary" type="submit" disabled={busy || !units}>{busy ? "Preparing…" : "Prepare project brief"}</button>}
         </fieldset>
         {editorial && <aside className="scope-draft-summary" aria-labelledby="draft-heading">
           <h2 id="draft-heading">Brief summary</h2>
           <p>{offer?.title ?? "Custom scope"} · {services.size} {services.size === 1 ? "service" : "services"} · {units} {units === 1 ? "deliverable" : "deliverables"}</p>
           <p>Turn your selected options into a draft brief.</p>
-          <button className="button primary" type="submit" disabled={busy}>{busy ? "Preparing…" : "Prepare project brief"}</button>
+          {bundle && <p>{bundle.price} USD · Extras quoted separately.</p>}
+          <button className="button primary" type="submit" disabled={busy || !units}>{busy ? "Preparing…" : "Prepare project brief"}</button>
         </aside>}
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
@@ -285,13 +291,15 @@ export function ScopeBuilder({ editorial = false }: { editorial?: boolean }) {
       {review && (
         <section className="scope-review" aria-labelledby="review-title">
           <h2 id="review-title" ref={reviewTitle} tabIndex={-1}>Your scope</h2>
-          <p>{review.totalUnits} {review.totalUnits === 1 ? "deliverable" : "deliverables"} · Pricing on request</p>
+          <p>{review.totalUnits} {review.totalUnits === 1 ? "deliverable" : "deliverables"} · {bundle ? `${bundle.price} USD · Extras quoted separately` : "Pricing on request"}</p>
           {review.deadline && <p>Preferred deadline: <time dateTime={review.deadline}>{review.deadline}</time></p>}
           <ul className="scope-deliverables">
             {review.lines.map(line => <li key={JSON.stringify([line.serviceId, line.output, line.format])}><strong>{line.title}</strong> · {line.quantity} × {line.output} · {line.format}</li>)}
           </ul>
           <button className="button primary" type="button" onClick={download}>Download project brief</button>
-          <p><a className="quiet-link" href="/contact">Contact the studio</a></p>
+          {inquiryAvailable && briefText().length <= 3000 ? <InquiryForm brief={briefText()} /> : (
+            <p>{inquiryAvailable ? "This brief is too long to send here." : "Online enquiries are currently unavailable."} <a className="quiet-link" href="/contact">Contact the studio</a></p>
+          )}
         </section>
       )}
     </section>
