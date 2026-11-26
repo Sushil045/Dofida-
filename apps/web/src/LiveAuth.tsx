@@ -194,7 +194,10 @@ export function LiveAuth({ invalidLink, headingLevel = 1, trackingFirst = false,
     );
   } else if (!status.signedIn && mode === "track") {
     title = modeLabels.track;
-    content = <>
+    content = !configured ? <>
+      <p className="portal-preview-note">Project sign-in is unavailable in this preview.</p>
+      <p><a className="button primary" href="/live/example">Track an example project</a></p>
+    </> : <>
       <p>Enter the tracking ID from your project email and your Dofida account password.</p>
       <form className="inquiry-form" onSubmit={submit(async (fields) => {
         if (!configured) throw new Error("Project sign-in is unavailable in this preview.");
@@ -224,7 +227,6 @@ export function LiveAuth({ invalidLink, headingLevel = 1, trackingFirst = false,
         <button type="button" className="button" onClick={() => change("sign-in")}>Sign in with email</button>
       </div>}
       <p><a className="quiet-link" href="/live/example">Track an example project <span aria-hidden="true">→</span></a></p>
-      {!configured && <p className="portal-preview-note">Project sign-in is unavailable in this preview.</p>}
     </>;
   } else if (!status.signedIn) {
     title = modeLabels[mode];

@@ -38,8 +38,9 @@ export function PortalExample() {
   const [decision, setDecision] = useState<"approve" | "changes" | "approved" | "requested">();
   const [marks, setMarks] = useState<(ArtworkMark & { image: number; note: string })[]>([]);
   const [general, setGeneral] = useState("");
-  const [samplePaid, setSamplePaid] = useState(false);
+  const [payment, setPayment] = useState<"outstanding" | "paid" | "released">("outstanding");
   const activeMarks = marks.filter((mark) => mark.image === image);
+  const incompleteImage = marks.find(mark => !mark.note.trim())?.image;
   const completed = decision === "approved" ? 75 : 60;
 
   return <section className={styles.example} aria-labelledby="example-project">
@@ -109,6 +110,10 @@ export function PortalExample() {
               <button type="button" onClick={() => setMarks(marks.filter((item) => item !== mark))}>Remove mark {index + 1}</button>
             </label>)}
             <label className={styles.feedbackLabel}>General feedback<textarea value={general} onChange={(event) => setGeneral(event.target.value)} /></label>
+            {incompleteImage !== undefined && incompleteImage !== image && <p>
+              Add a note for each mark on {artwork[incompleteImage].title}.{" "}
+              <button type="button" onClick={() => setImage(incompleteImage)}>Open image</button>
+            </p>}
             <button type="button" onClick={() => setDecision(undefined)}>Cancel</button>{" "}
             <button type="submit" className={styles.flatAction} disabled={(!general.trim() && !marks.length) || marks.some((mark) => !mark.note.trim())}>Submit sample feedback</button>
           </form>}
@@ -119,12 +124,15 @@ export function PortalExample() {
       "Request meeting": <MeetingRequest />,
       Payment: <section className={styles.meeting} aria-label="Example payment">
         <h3>Project payment</h3>
-        <p><strong>{samplePaid ? "Sample balance paid" : "Sample outstanding balance: $150.00"}</strong></p>
-        {samplePaid ? <DeliveryPreview title="Final artwork" files={artwork.map((item) => ({
+        <p role="status"><strong>{payment === "outstanding" ? "Sample outstanding balance: $150.00" :
+          payment === "paid" ? "Sample payment verified · Awaiting studio release" : "Sample files released"}</strong></p>
+        {payment === "released" ? <DeliveryPreview title="Final artwork" files={artwork.map((item) => ({
           id: item.src, label: item.title, format: "WebP", image: item.src, href: item.src,
         }))} /> : <>
           <p>Downloads appear after payment is verified and the studio releases the final files.</p>
-          <button type="button" className={styles.flatAction} onClick={() => setSamplePaid(true)}>Simulate payment</button>
+          {payment === "outstanding"
+            ? <button type="button" className={styles.flatAction} onClick={() => setPayment("paid")}>Simulate payment</button>
+            : <button type="button" className={styles.flatAction} onClick={() => setPayment("released")}>Simulate studio release</button>}
         </>}
       </section>,
     }}</PortalSections>
