@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { InquiryForm } from "./InquiryForm";
+import { ScopeServicePicker } from "./ScopeServicePicker";
 import { calculateScope, maxScopeLines, type DisplayCurrency, type ScopeInput, type ScopeLine } from "./catalog-scope";
-import { catalog, catalogServices, deliveryFormats, getCatalogService, listingBundles, proposalFormat, standardPackageGroups, standardPackages } from "./service-catalog";
+import { catalog, catalogServices, deliveryFormats, getCatalogService, listingBundles, proposalFormat, standardPackageGroups, standardPackages, type CatalogService } from "./service-catalog";
 
 const storageKey = "dofida:scope-draft:v1";
 const initial: ScopeInput = { mode: "custom", currency: "USD", lines: [] };
@@ -12,7 +13,8 @@ type Scope = ReturnType<typeof calculateScope>;
 export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { editorial?: boolean; inquiryAvailable?: boolean }) {
   const [draft, setDraft] = useState<ScopeInput>(initial);
   const [review, setReview] = useState<Scope | null>(null);
-  const [notes, setNotes] = useState("");
+  const [showServices, setShowServices] = useState(false);
+  const editTitle = useRef<HTMLHeadingElement>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -39,18 +41,21 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
     const service = getCatalogService(params.get("service") ?? "");
     const selectedPackage = standardPackages.find(item => item.id === params.get("package"));
     if (selectedPackage && !(restored.mode === "standard" && restored.packageId === selectedPackage.id)) {
-      restored = { mode: "standard", currency: restored.currency, packageId: selectedPackage.id, version: selectedPackage.version };
+      restored = { mode: "standard", currency: restored.currency, deadline: restored.deadline, products: restored.products,
+        notes: restored.notes, packageId: selectedPackage.id, version: selectedPackage.version };
     } else if (params.get("mode") === "custom" && restored.mode === "standard") {
       const { packageId } = restored;
       const offer = standardPackages.find(item => item.id === packageId);
-      restored = { mode: "custom", currency: restored.currency, deadline: restored.deadline,
-        lines: [...(offer?.lines ?? []), ...(restored.addOns ?? [])] };
+      restored = { mode: "custom", currency: restored.currency, deadline: restored.deadline, products: restored.products, notes: restored.notes,
+        lines: [...(offer?.lines ?? []).map(line => ({ ...line, productId: restored.mode === "standard" ? restored.packageProductId : undefined })), ...(restored.addOns ?? [])] };
     } else if (service) {
       const lines = restored.mode === "custom" && restored !== initial ? restored.lines : [];
       restored = {
         mode: "custom",
         currency: restored.currency,
         deadline: restored.deadline,
+        products: restored.products,
+        notes: restored.notes,
         lines: lines.some(line => line.serviceId === service.id)
           ? lines
           : [...lines, { serviceId: service.id, output: service.outputs[0], format: proposalFormat, quantity: 1 }],
@@ -78,12 +83,13 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
     if (mode === draft.mode) return;
     if (mode === "standard") {
       const offer = standardPackages[0];
-      change({ mode, currency: draft.currency, deadline: draft.deadline, packageId: offer.id, version: offer.version });
+      change({ mode, currency: draft.currency, deadline: draft.deadline, products: draft.products, notes: draft.notes,
+        packageId: offer.id, version: offer.version, addOns: draft.mode === "custom" ? draft.lines : [] });
       return;
     }
     const offer = draft.mode === "standard" && standardPackages.find(item => item.id === draft.packageId);
-    const lines = offer && draft.mode === "standard" ? [...offer.lines, ...(draft.addOns ?? [])] : [];
-    change({ mode, currency: draft.currency, deadline: draft.deadline, lines });
+    const lines = offer && draft.mode === "standard" ? [...offer.lines.map(line => ({ ...line, productId: packageProductId })), ...(draft.addOns ?? [])] : [];
+    change({ mode, currency: draft.currency, deadline: draft.deadline, products: draft.products, notes: draft.notes, lines });
   }
 
   async function saveScope(event: FormEvent<HTMLFormElement>) {
@@ -120,14 +126,16 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
 
   function briefText() {
     if (!review) return "";
-    const lines = review.lines.map(line => `- ${line.quantity} × ${line.output} (${line.title}) · ${line.format}`);
+    const lines = review.lines.map((line, index) => `- ${index < included.length ? "Included: " : offer ? "Extra to quote: " : ""}${line.quantity} × ${line.output} (${line.title}) · ${line.format} · ${review.products?.find(product => product.id === line.productId)?.name ?? "Unassigned"}`);
     return [
       review.package ? `${review.package.title} · version ${review.package.version}` : "Custom proposal",
       ...(bundle ? [`Advertised package price (USD): ${bundle.price}. Extras are quoted separately.`] : []),
-      `Display currency preference: ${review.currency}`, ...lines, "",
+      `Display currency preference: ${review.currency}`,
+      ...(review.products ?? []).map(product => `Product: ${product.name}${product.url ? ` · ${product.url}` : ""}`),
+      ...lines, "",
       ...(review.deadline ? [`Preferred deadline: ${review.deadline}`] : []),
       "Pricing, deposit, timing, rights and revisions are to be agreed.",
-      ...(notes.trim() ? ["", notes.trim()] : []),
+      ...(review.notes ? ["", review.notes] : []),
     ].join("\n");
   }
 
@@ -146,34 +154,127 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
   const bundle = listingBundles.find(item => item.id === offer?.id);
   const editableLines = draft.mode === "custom" ? draft.lines : draft.addOns ?? [];
   const included = offer?.lines ?? [];
-  const totalLines = [...included, ...editableLines];
+  const products = draft.products ?? [];
+  const packageProductId = draft.mode === "standard" ? draft.packageProductId : undefined;
+  const totalLines = [...included.map(line => ({ ...line, productId: packageProductId })), ...editableLines];
   const units = totalLines.reduce((sum, line) => sum + line.quantity, 0);
   const services = new Set(totalLines.map((line) => line.serviceId));
   const editableServices = [...new Set(editableLines.map((line) => line.serviceId))];
   const serviceChoices = catalogServices.filter((service) => !editableServices.includes(service.id));
+  const showProducts = products.length > 0 || totalLines.some(line =>
+    catalog.slice(0, 3).some(group => group.services.some(service => service.id === line.serviceId)));
+
+  function availableLine(service: CatalogService) {
+    return service.outputs.flatMap(output => deliveryFormats(service.id, output)
+      .map(format => ({ serviceId: service.id, output, format, quantity: 1 })))
+      .find(option => !totalLines.some(line => line.serviceId === option.serviceId &&
+        line.output === option.output && line.format === option.format && !line.productId));
+  }
+
+  function addService(service: CatalogService) {
+    const line = availableLine(service);
+    if (!line || totalLines.length >= maxScopeLines) return;
+    changeLines([...editableLines, line]);
+    requestAnimationFrame(() => document.getElementById(`scope-service-${service.id}`)?.focus());
+  }
+
+  function removeProduct(id: string) {
+    const remaining = products.filter(product => product.id !== id);
+    const lines: ScopeLine[] = [];
+    for (const line of editableLines) {
+      const next = line.productId === id ? { ...line, productId: undefined } : line;
+      const match = lines.find(item => item.serviceId === next.serviceId && item.output === next.output &&
+        item.format === next.format && item.productId === next.productId);
+      if (!match) lines.push({ ...next });
+      else if (match.quantity + next.quantity <= 100) match.quantity += next.quantity;
+      else {
+        setError("Reassign a deliverable before removing this product. Combined quantities must be 100 or fewer.");
+        return;
+      }
+    }
+    change(draft.mode === "custom" ? { ...draft, products: remaining, lines } :
+      { ...draft, products: remaining, addOns: lines, packageProductId: packageProductId === id ? undefined : packageProductId });
+  }
+
+  function productOptions() {
+    return <>
+      <option value="">Unassigned</option>
+      {products.map((product, index) => <option key={product.id} value={product.id}>{product.name || `Product ${index + 1}`}</option>)}
+    </>;
+  }
+
+  function summary(lines: ScopeLine[]) {
+    return [...(review?.products ?? products), { id: undefined, name: products.length ? "Unassigned work" : "Project work", url: "" }]
+      .map((product, position) => {
+        const group = lines.map((line, index) => ({ line, index })).filter(({ line }) => line.productId === product.id);
+        if (!group.length && !product.id) return null;
+        return <div key={product.id ?? "unassigned"} className="scope-summary-group">
+          <h3>{product.name || `Product ${position + 1}`}</h3>
+          {review && product.url && <p>{product.url}</p>}
+          {group.length ? [...new Set(group.map(({ line }) => line.serviceId))].map(serviceId => (
+            <div key={serviceId}>
+              <strong>{getCatalogService(serviceId)?.title}</strong>
+              <ul>{group.filter(({ line }) => line.serviceId === serviceId).map(({ line, index }) =>
+                <li key={index}>{line.quantity} × {line.output}{review && ` · ${line.format}`}{index < included.length ? " · Included" : offer ? " · Extra to quote" : ""}</li>)}</ul>
+            </div>
+          )) : <p>No deliverables assigned yet.</p>}
+        </div>;
+      });
+  }
   const introduction = (
     <>
       <h1 id="scope-title">Start a project.</h1>
-      <p>Choose your deliverables and download a draft brief.</p>
-      <p><a className="quiet-link" href="/blueprint/pricing">Compare starting scopes</a></p>
+      <p>Choose what you need and review your project brief.</p>
+      <p><a className="quiet-link" href="/blueprint/pricing">Compare packages and prices</a></p>
     </>
   );
   return (
     <section className="section frame catalog-scope" aria-labelledby="scope-title">
       {editorial ? <header>{introduction}</header> : introduction}
-      <form onSubmit={saveScope} className={editorial ? "scope-editorial-form" : undefined}>
+      {editorial && !inquiryAvailable && <p className="scope-availability">You can review and download your brief here. Online enquiries are currently unavailable.</p>}
+      {editorial && !review && <nav className="scope-steps" aria-label="Brief sections">
+        <a href="#scope-choose">Services</a>
+        {showProducts && <a href="#scope-products">Products</a>}
+        {units > 0 && <a href="#scope-edit">Deliverables</a>}
+        {units > 0 && <a href="#draft-heading">Summary</a>}
+      </nav>}
+      <form hidden={editorial && !!review} onSubmit={saveScope} className={editorial ? "scope-editorial-form" : undefined}>
         <fieldset disabled={busy}>
           <legend>Project scope</legend>
-          {editorial && draft.mode === "custom" && (
-            <label className="catalog-field">
-              Project goal (optional)
-              <textarea rows={2} maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} />
-            </label>
-          )}
+          {editorial && <section className="scope-block" aria-labelledby="scope-choose">
+            <h2 id="scope-choose" ref={editTitle} tabIndex={-1}>What do you need?</h2>
+            {units > 0 && <button type="button" className="button" aria-expanded={showServices}
+              onClick={() => setShowServices(value => !value)}>{showServices ? "Hide services" : "Browse more services"}</button>}
+            {(!units || showServices) && <ScopeServicePicker onAdd={addService}
+              disabled={service => totalLines.length >= maxScopeLines || !availableLine(service)} />}
+          </section>}
           <div className="scope-modes">
             <label><input type="radio" name="scope-mode" checked={draft.mode === "custom"} onChange={() => chooseMode("custom")} /> Custom quote</label>
             <label><input type="radio" name="scope-mode" checked={draft.mode === "standard"} onChange={() => chooseMode("standard")} /> Standard package</label>
           </div>
+          {editorial && showProducts && <section className="scope-block" aria-labelledby="scope-products">
+            <h2 id="scope-products">Which products is this for?</h2>
+            <p>Add the items you want us to work on. This is optional.</p>
+            {products.map((product, index) => <fieldset key={product.id} className="scope-product">
+              <legend>Product {index + 1}</legend>
+              <label className="catalog-field">Product name
+                <input id={`scope-product-${product.id}`} value={product.name} maxLength={120} required onChange={event =>
+                  change({ ...draft, products: products.map(item => item.id === product.id ? { ...item, name: event.target.value } : item) })} />
+              </label>
+              <label className="catalog-field">Product or listing URL (optional)
+                <input type="url" value={product.url} maxLength={500} onChange={event =>
+                  change({ ...draft, products: products.map(item => item.id === product.id ? { ...item, url: event.target.value } : item) })} />
+              </label>
+              <button type="button" className="text-action" onClick={() => removeProduct(product.id)}>Remove product {index + 1}</button>
+            </fieldset>)}
+            <button type="button" className="button" disabled={products.length === 20}
+              onClick={() => {
+                const id = crypto.randomUUID();
+                change({ ...draft, products: [...products, { id, name: "", url: "" }] });
+                requestAnimationFrame(() => document.getElementById(`scope-product-${id}`)?.focus());
+              }}>Add a product</button>
+          </section>}
+          {editorial && units > 0 && <h2 id="scope-edit" tabIndex={-1}>Configure deliverables</h2>}
           {draft.mode === "standard" && offer ? (
             <>
               <label className="catalog-field">
@@ -192,6 +293,11 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
               <ul className="scope-deliverables">
                 {offer.lines.map(line => <li key={line.output}>{line.quantity} × {line.output}</li>)}
               </ul>
+              {editorial && products.length > 0 && <label className="catalog-field">Product for included deliverables
+                <select value={packageProductId ?? ""} onChange={event => change({ ...draft, packageProductId: event.target.value || undefined })}>
+                  {productOptions()}
+                </select>
+              </label>}
               <p>{bundle ? `${bundle.price} USD · Extras quoted separately.` : "Available by quote."}</p>
             </>
           ) : null}
@@ -201,9 +307,9 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
               const nextDeliverable = service.outputs.flatMap((output) =>
                 deliveryFormats(service.id, output).map((format) => ({ serviceId, output, format, quantity: 1 }))
               ).find((option) => !totalLines.some((line) =>
-                line.serviceId === serviceId && line.output === option.output && line.format === option.format
+                line.serviceId === serviceId && line.output === option.output && line.format === option.format && !line.productId
               ));
-              return <fieldset key={serviceId} className="scope-service">
+              return <fieldset key={serviceId} className="scope-service" id={`scope-service-${serviceId}`} tabIndex={-1}>
                 <legend>{service.title}</legend>
                 {editableLines.map((line, index) => line.serviceId === serviceId && (
                   <div className="scope-line" key={index} aria-label={`Deliverable ${index + 1}`}>
@@ -224,7 +330,12 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
                       <input type="number" min="1" max="100" step="1" required value={line.quantity || ""}
                         onChange={event => editLine(index, { ...line, quantity: Number(event.target.value) })} />
                     </label>
-                    <button className="text-action" type="button" disabled={totalLines.length === 1}
+                    {editorial && products.length > 0 && <label className="catalog-field">Product
+                      <select value={line.productId ?? ""} onChange={event => editLine(index, { ...line, productId: event.target.value || undefined })}>
+                        {productOptions()}
+                      </select>
+                    </label>}
+                    <button className="text-action" type="button" disabled={!editorial && totalLines.length === 1}
                       aria-label={`Remove deliverable ${index + 1}`}
                       onClick={() => changeLines(editableLines.filter((_, i) => i !== index))}>Remove</button>
                   </div>
@@ -233,7 +344,7 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
                   onClick={() => nextDeliverable && changeLines([...editableLines, nextDeliverable])}>Add a deliverable</button>
               </fieldset>;
             })}
-            <div className="scope-add-service">
+            {!editorial && <div className="scope-add-service">
               <label className="catalog-field">
                 {draft.mode === "standard" ? "Additional service" : totalLines.length ? "Choose another service" : "What are you making?"}
                 <select value={serviceToAdd} onChange={event => setServiceToAdd(event.target.value)}>
@@ -258,8 +369,9 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
                     setServiceToAdd("");
                   }
                 }}>Add service</button>
-            </div>
+            </div>}
           </div>
+          {(!editorial || units > 0) && <div className="scope-block">
           <label className="catalog-field">
             Preferred deadline (optional)
             <input type="date" value={draft.deadline ?? ""} onChange={event => change({ ...draft, deadline: event.target.value || undefined })} />
@@ -272,18 +384,22 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
               <option value="INR">INR</option>
             </select>
           </label>
-          {(!editorial || draft.mode === "standard") && <label className="catalog-field">
-            Timing or revision needs (optional)
-            <textarea rows={3} maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} />
-          </label>}
+          <label className="catalog-field">
+            Project notes (optional)
+            <textarea rows={3} maxLength={2000} value={draft.notes ?? ""} onChange={event => change({ ...draft, notes: event.target.value })} />
+          </label>
+          </div>}
           {!editorial && <button className="button primary" type="submit" disabled={busy || !units}>{busy ? "Preparing…" : "Prepare project brief"}</button>}
         </fieldset>
         {editorial && <aside className="scope-draft-summary" aria-labelledby="draft-heading">
-          <h2 id="draft-heading">Brief summary</h2>
+          <h2 id="draft-heading" tabIndex={-1}>Brief summary</h2>
           <p>{offer?.title ?? "Custom scope"} · {services.size} {services.size === 1 ? "service" : "services"} · {units} {units === 1 ? "deliverable" : "deliverables"}</p>
-          <p>Turn your selected options into a draft brief.</p>
+          {summary(totalLines)}
+          {draft.deadline && <p>Preferred deadline · <time dateTime={draft.deadline}>{draft.deadline}</time></p>}
           {bundle && <p>{bundle.price} USD · Extras quoted separately.</p>}
-          <button className="button primary" type="submit" disabled={busy || !units}>{busy ? "Preparing…" : "Prepare project brief"}</button>
+          {showProducts && <a className="quiet-link" href="#scope-products">Edit products</a>}
+          {units > 0 && <a className="quiet-link" href="#scope-edit">Edit deliverables</a>}
+          <button className="button primary" type="submit" disabled={busy || !units}>{busy ? "Reviewing…" : "Review brief"}</button>
         </aside>}
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
@@ -293,10 +409,15 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
           <h2 id="review-title" ref={reviewTitle} tabIndex={-1}>Your scope</h2>
           <p>{review.totalUnits} {review.totalUnits === 1 ? "deliverable" : "deliverables"} · {bundle ? `${bundle.price} USD · Extras quoted separately` : "Pricing on request"}</p>
           {review.deadline && <p>Preferred deadline: <time dateTime={review.deadline}>{review.deadline}</time></p>}
-          <ul className="scope-deliverables">
-            {review.lines.map(line => <li key={JSON.stringify([line.serviceId, line.output, line.format])}><strong>{line.title}</strong> · {line.quantity} × {line.output} · {line.format}</li>)}
-          </ul>
-          <button className="button primary" type="button" onClick={download}>Download project brief</button>
+          {summary(review.lines)}
+          <div className="scope-review-actions">
+            {editorial && <button className="button" type="button" onClick={() => {
+              setReview(null);
+              requestAnimationFrame(() => editTitle.current?.focus());
+            }}>Edit brief</button>}
+            <button className="button primary" type="button" onClick={download}>Download project brief</button>
+          </div>
+          {editorial && notice && <p role="status">{notice}</p>}
           {inquiryAvailable && briefText().length <= 3000 ? <InquiryForm brief={briefText()} /> : (
             <p>{inquiryAvailable ? "This brief is too long to send here." : "Online enquiries are currently unavailable."} <a className="quiet-link" href="/contact">Contact the studio</a></p>
           )}

@@ -116,7 +116,7 @@ export const standardPackages = [
   ...listingBundles,
 ] as const;
 
-const packageCategoryTitles = {
+export const serviceCategoryTitles = {
   graphics: "Product visuals",
   motion: "Motion & video",
   listings: "Listings & catalogs",
@@ -127,6 +127,6 @@ const packageCategoryTitles = {
 
 export const standardPackageGroups = catalog.map(group => ({
   id: group.id,
-  title: packageCategoryTitles[group.id],
+  title: serviceCategoryTitles[group.id],
   packages: standardPackages.filter(offer => offer.lines.every(line => group.services.some(service => service.id === line.serviceId))),
 }));

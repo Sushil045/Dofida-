@@ -4,6 +4,8 @@ Last updated: 2026-11-06 (Asia/Calcutta)
 
 ## Active roadmap summary
 
+- 2026-11-26 Start page review changes approved. Apply [Start a Project master prompts](docs/dofida-start-project-master-prompts.md) in order. Add service discovery, product context and clearer review. Keep existing pricing entry points and draft compatibility.
+
 - 2026-11-26 execution authorized in master prompt order, with Git updates. Start with pricing and brief intake, then homepage and public navigation, then client portal and release verification. See the customer experience review and master prompt PDF.
 
 - 2026-11-26 scope update: customer-facing interaction audit and documented proposals requested. See [customer experience review](docs/dofida-customer-experience-review.md). Implementation priorities await selection; acceptance baseline remains 57/88.

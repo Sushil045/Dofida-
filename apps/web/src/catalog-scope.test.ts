@@ -46,3 +46,23 @@ test("custom scope rejects unknown output and format combinations, duplicates an
   assert.throws(() => scope([valid, valid]));
   assert.throws(() => scope([]));
 });
+
+test("a brief distinguishes identical deliverables for two products and validates package assignments", () => {
+  const products = [
+    { id: "bottle", name: "Bottle", url: "https://example.com/bottle" },
+    { id: "refill", name: "Refill", url: "" },
+  ];
+  const line = { serviceId: "listing-images", output: "Main image", format: "JPEG", quantity: 1 };
+  const draft = { mode: "custom", currency: "USD", products, notes: "Use the new label.", lines: [
+    { ...line, productId: "bottle" }, { ...line, productId: "refill" },
+  ] };
+  const review = calculateScope(draft);
+  assert.deepEqual(review.products, products);
+  assert.deepEqual(review.lines.map(item => item.productId), ["bottle", "refill"]);
+  assert.equal(review.notes, "Use the new label.");
+  assert.throws(() => calculateScope({ ...draft, products: products.slice(0, 1) }));
+  assert.throws(() => calculateScope({ ...draft, products: [{ ...products[0], url: "javascript:alert(1)" }, products[1]] }));
+  const pack = calculateScope({ mode: "standard", currency: "USD", products, packageId: "listing-image-pack",
+    version: 1, packageProductId: "bottle", addOns: [{ ...line, productId: "refill" }] });
+  assert.deepEqual(pack.lines.map(item => item.productId), ["bottle", "bottle", "refill"]);
+});
