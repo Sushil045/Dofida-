@@ -42,7 +42,7 @@ export async function createCashfreeSandboxOrder(
   return { orderId, checkoutSession: remote.data.payment_session_id };
 }
 
-export async function readCashfreeSandboxCaptures(config: RuntimeConfig["cashfree"], orderId: string, amountMinor: string) {
+export async function inspectCashfreeSandboxOrder(config: RuntimeConfig["cashfree"], orderId: string, amountMinor: string) {
   ensure(/^df_[0-9a-f-]{36}$/.test(orderId), 400, "INVALID_REFERENCE", "Invalid Cashfree reference");
   const major = Number((Number(amountMinor) / 100).toFixed(2));
   const path = "/orders/" + orderId;
@@ -51,13 +51,21 @@ export async function readCashfreeSandboxCaptures(config: RuntimeConfig["cashfre
     order_status: z.string(),
   }).safeParse(await (await sandboxRequest(config, path)).json());
   ensure(order.success, 409, "PROVIDER_REFERENCE_MISMATCH", "Cashfree order does not match this attempt");
-  if (order.data.order_status !== "PAID") return [];
+  const orderStatus = order.data.order_status;
+  const terminal = orderStatus === "EXPIRED" || orderStatus === "TERMINATED";
+  if (orderStatus !== "PAID" && !terminal) return { captures: [], closedWithoutCharge: false, orderStatus };
   const payments = z.array(z.object({
     cf_payment_id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), order_id: z.string(),
     payment_currency: z.string(), payment_amount: z.number(), payment_status: z.string(),
-    is_captured: z.boolean().optional(),
+    is_captured: z.boolean().optional(), authorization: z.unknown().optional(),
   })).safeParse(await (await sandboxRequest(config, path + "/payments")).json());
   ensure(payments.success, 409, "PROVIDER_REFERENCE_MISMATCH", "Cashfree payments could not be verified");
-  return payments.data.filter(payment => payment.order_id === orderId && payment.payment_currency === "INR" &&
-    payment.payment_amount === major && payment.payment_status === "SUCCESS" && payment.is_captured === true);
+  const belongsToOrder = (payment: (typeof payments.data)[number]) => payment.order_id === orderId &&
+    payment.payment_currency === "INR" && payment.payment_amount === major;
+  const captures = payments.data.filter(payment => belongsToOrder(payment) &&
+    payment.payment_status === "SUCCESS" && payment.is_captured === true);
+  const closedWithoutCharge = terminal && payments.data.every(payment => belongsToOrder(payment) &&
+    payment.is_captured === false && payment.authorization == null &&
+    ["FAILED","USER_DROPPED","VOID","CANCELLED","NOT_ATTEMPTED"].includes(payment.payment_status));
+  return { captures, closedWithoutCharge, orderStatus };
 }

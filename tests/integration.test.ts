@@ -797,33 +797,41 @@ test("signed capture events allocate once and late excess captures remain visibl
   );
 });
 
+async function makeCashfreeTestOrder() {
+  const quote = await request("/staff/quotes", "POST", { clientId }, "owner");
+  assert.equal(quote.status, 200);
+  const rev = await request("/staff/quotes/" + quote.data.id + "/revisions", "POST", {
+    scope: { deliverables: [{ title: "Provider fixture", kind: "image" }], includedRevisions: 0, turnaroundDays: 3 },
+    currency: "INR", amountMinor: "10000", taxMinor: "0", expiresAt: new Date(Date.now() + 3600000).toISOString(),
+  }, "owner");
+  assert.equal((await request("/staff/quote-revisions/" + rev.data.id + "/send", "POST", {}, "owner")).status, 200);
+  const result = await request("/quotes/" + quote.data.id + "/accept", "POST", { revisionId: rev.data.id }, "buyer", randomUUID());
+  assert.equal(result.status, 200);
+  return result;
+}
+
 test("F15 Cashfree sandbox checkout is server-priced and verified captures allocate once", async () => {
-  async function makeOrder() {
-    const quote = await request("/staff/quotes", "POST", { clientId }, "owner");
-    assert.equal(quote.status, 200);
-    const rev = await request("/staff/quotes/" + quote.data.id + "/revisions", "POST", {
-      scope: { deliverables: [{ title: "Provider fixture", kind: "image" }], includedRevisions: 0, turnaroundDays: 3 },
-      currency: "INR", amountMinor: "10000", taxMinor: "0", expiresAt: new Date(Date.now() + 3600000).toISOString(),
-    }, "owner");
-    assert.equal((await request("/staff/quote-revisions/" + rev.data.id + "/send", "POST", {}, "owner")).status, 200);
-    const result = await request("/quotes/" + quote.data.id + "/accept", "POST", { revisionId: rev.data.id }, "buyer", randomUUID());
-    assert.equal(result.status, 200);
-    return result;
-  }
-  const order = await makeOrder();
+  const order = await makeCashfreeTestOrder();
   const checkout = "/orders/" + order.data.id + "/payment-attempts";
+  // F15-03: India-domestic (INR) orders are never offered PayPal, even when requested directly.
+  const paypal = await request(checkout, "POST", { provider: "paypal" }, "buyer", randomUUID());
+  assert.equal(paypal.status, 422);
+  assert.equal(paypal.error.code, "PROVIDER_NOT_ELIGIBLE");
+  assert.equal((await admin.query("SELECT count(*)::int n FROM studio.payment_attempts a JOIN studio.payment_obligations o ON o.id=a.obligation_id WHERE o.order_id=$1", [order.data.id])).rows[0].n, 0);
   const originalFetch = globalThis.fetch;
   let providerCalls = 0;
   let providerOrder = "";
   let requestKey: string | null = null;
   let timeout = false;
   let recoverOrder = "";
+  const paymentBase = 9007199254740992n + BigInt("0x" + randomUUID().replaceAll("-", "").slice(0, 13)) * 10n;
+  const paymentId = (offset: number) => String(paymentBase + BigInt(offset));
   globalThis.fetch = async (url, init) => {
     if (recoverOrder && String(url) === "https://sandbox.cashfree.com/pg/orders/" + recoverOrder) {
       return Response.json({ order_id: recoverOrder, order_amount: 100, order_currency: "INR", order_status: "PAID" });
     }
     if (recoverOrder && String(url) === "https://sandbox.cashfree.com/pg/orders/" + recoverOrder + "/payments") {
-      return Response.json([{ cf_payment_id: "9007199254740998", order_id: recoverOrder, payment_currency: "INR",
+      return Response.json([{ cf_payment_id: paymentId(6), order_id: recoverOrder, payment_currency: "INR",
         payment_amount: 100, payment_status: "SUCCESS", is_captured: true }]);
     }
     if (String(url) !== "https://sandbox.cashfree.com/pg/orders") return originalFetch(url, init);
@@ -840,6 +848,7 @@ test("F15 Cashfree sandbox checkout is server-priced and verified captures alloc
   try {
     const key = randomUUID();
     const input = { customerPhone: "9999999999" };
+    assert.equal(providerCalls, 0);
     assert.equal((await request(checkout, "POST", { ...input, amountMinor: "1" }, "buyer", key)).status, 400);
     const opened = await request(checkout, "POST", input, "buyer", key);
     assert.equal(opened.status, 200);
@@ -859,20 +868,20 @@ test("F15 Cashfree sandbox checkout is server-priced and verified captures alloc
         body: raw,
       });
     };
-    assert.equal((await send("PAYMENT_SUCCESS_WEBHOOK", "SUCCESS", "9007199254740992", "100.00", false)).status, 401);
-    assert.equal((await send("PAYMENT_SUCCESS_WEBHOOK", "SUCCESS", "9007199254740993", "99.99")).status, 200);
-    assert.equal((await send("PAYMENT_SUCCESS_WEBHOOK", "SUCCESS", "9007199254740994", "100.00", true, "unmapped")).status, 200);
-    assert.equal((await send("PAYMENT_FAILED_WEBHOOK", "FAILED", "9007199254740995")).status, 200);
+    assert.equal((await send("PAYMENT_SUCCESS_WEBHOOK", "SUCCESS", paymentId(0), "100.00", false)).status, 401);
+    assert.equal((await send("PAYMENT_SUCCESS_WEBHOOK", "SUCCESS", paymentId(1), "99.99")).status, 200);
+    assert.equal((await send("PAYMENT_SUCCESS_WEBHOOK", "SUCCESS", paymentId(2), "100.00", true, "unmapped")).status, 200);
+    assert.equal((await send("PAYMENT_FAILED_WEBHOOK", "FAILED", paymentId(3))).status, 200);
     assert.equal((await obligation()).status, "pending");
-    const success = () => send("PAYMENT_SUCCESS_WEBHOOK", "SUCCESS", "9007199254740996");
+    const success = () => send("PAYMENT_SUCCESS_WEBHOOK", "SUCCESS", paymentId(4));
     assert.deepEqual((await Promise.all([success(), success()])).map(result => result.status), [200, 200]);
-    assert.equal((await send("PAYMENT_FAILED_WEBHOOK", "FAILED", "9007199254740997")).status, 200);
+    assert.equal((await send("PAYMENT_FAILED_WEBHOOK", "FAILED", paymentId(5))).status, 200);
     assert.equal((await obligation()).status, "satisfied");
     const { rows: [allocation] } = await admin.query(`SELECT count(*)::int AS allocations, sum(al.amount_minor)::text AS total
       FROM studio.capture_allocations al JOIN studio.payment_captures c ON c.id=al.capture_id
       WHERE c.provider='cashfree' AND al.obligation_id=$1`, [(await obligation()).id]);
     assert.deepEqual(allocation, { allocations: 1, total: "10000" });
-    const uncertain = await makeOrder();
+    const uncertain = await makeCashfreeTestOrder();
     const uncertainCheckout = "/orders/" + uncertain.data.id + "/payment-attempts";
     timeout = true;
     const uncertainKey = randomUUID();
@@ -890,6 +899,42 @@ test("F15 Cashfree sandbox checkout is server-priced and verified captures alloc
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("F15 Cashfree fallback waits for remote closure without a charge", async t => {
+  const expired = await makeCashfreeTestOrder();
+  const expiredCheckout = `/orders/${expired.data.id}/payment-attempts`;
+  const originalFetch = globalThis.fetch;
+  let recoverOrder = "", recoverStatus = "TERMINATION_REQUESTED", recoverPaymentStatus = "FAILED", fallbackCalls = 0;
+  t.mock.method(globalThis,"fetch",async (url: string, init?: RequestInit) => {
+    if (url === "https://sandbox.cashfree.com/pg/orders") throw new Error("Synthetic provider timeout");
+    const lookup = "https://sandbox.cashfree.com/pg/orders/"+recoverOrder;
+    if (url === lookup) return Response.json({order_id:recoverOrder,order_amount:100,order_currency:"INR",order_status:recoverStatus});
+    if (url === lookup+"/payments") return Response.json([{cf_payment_id:"1002",order_id:recoverOrder,payment_currency:"INR",
+      payment_amount:100,payment_status:recoverPaymentStatus,is_captured:false}]);
+    if (url === "https://api.razorpay.com/v1/orders") {
+      fallbackCalls++;
+      return Response.json({id:"order_fallback_"+randomUUID(),...JSON.parse(String(init?.body))});
+    }
+    return originalFetch(url,init);
+  });
+  const lostResponse = await request(expiredCheckout,"POST",{customerPhone:"9999999999"},"buyer",randomUUID());
+  assert.equal(lostResponse.data.status,"unknown");
+  recoverOrder = lostResponse.data.provider_order_id;
+  const reconcilePath = `/staff/payment-attempts/${lostResponse.data.id}/reconcile`;
+  const fallback = () => request(expiredCheckout,"POST",{provider:"razorpay"},"buyer",randomUUID());
+  assert.equal((await request(reconcilePath,"POST",{},"owner")).data.requiresManualReconciliation,true);
+  recoverStatus = "EXPIRED";
+  recoverPaymentStatus = "PENDING";
+  assert.equal((await request(reconcilePath,"POST",{},"owner")).data.requiresManualReconciliation,true);
+  assert.equal((await fallback()).error.code,"PAYMENT_RECONCILIATION_REQUIRED");
+  assert.equal(fallbackCalls,0);
+  recoverPaymentStatus = "FAILED";
+  const closed = await request(reconcilePath,"POST",{},"owner");
+  assert.deepEqual(closed.data,{reconciled:true,closedWithoutCharge:true});
+  assert.equal((await fallback()).data.status,"active");
+  assert.equal(fallbackCalls,1);
+  assert.equal((await admin.query("SELECT status FROM studio.payment_attempts WHERE id=$1",[lostResponse.data.id])).rows[0].status,"cancelled");
 });
 
 test("revoked buyer access cannot replay a cached purchase or read financial rows", async () => {
@@ -922,16 +967,108 @@ test("cached client approval still requires current approval membership", async(
   finally {await admin.query("UPDATE studio.client_members SET role='buyer' WHERE client_id=$1 AND user_id=$2",[clientId,buyerId]);}
 });
 
-test('signed refunds cannot settle the wrong amount or payment',async()=>{
+function sendRazorpayDispute(paymentId: string, disputeId: string, state: 'created' | 'lost' | 'won', eventTime: number, amount: number) {
+  const raw = JSON.stringify({
+    event: `payment.dispute.${state}`, created_at: eventTime,
+    payload: {dispute:{entity:{id:disputeId,entity:'dispute',payment_id:paymentId,amount,currency:'INR',status:state==='created'?'open':state}}},
+  });
+  return fetch(origin+'/api/v1/webhooks/payments/razorpay',{
+    method:'POST', headers:{'Content-Type':'application/json','X-Razorpay-Event-Id':randomUUID(),
+      'X-Razorpay-Signature':createHmac('sha256',credentials.secret).update(raw).digest('hex')}, body:raw,
+  });
+}
+
+test('F14 signed refunds and disputes cannot debit the same allocation twice',async()=>{
   const capture=(await admin.query(`SELECT c.* FROM studio.payment_captures c JOIN studio.payment_attempts a ON a.id=c.attempt_id JOIN studio.payment_obligations o ON o.id=a.obligation_id WHERE o.order_id=$1 AND c.allocated_minor>0`,[orderId])).rows[0];
   const ref='rfnd_'+randomUUID(), refund=(await admin.query(`INSERT INTO studio.refunds(capture_id,amount_minor,status,provider_ref) VALUES($1,1000,'unknown',$2) RETURNING id`,[capture.id,ref])).rows[0];
   const send=async(amount:number,paymentId:string)=>{const raw=JSON.stringify({event:'refund.processed',payload:{refund:{entity:{id:ref,entity:'refund',receipt:refund.id,payment_id:paymentId,amount,currency:'INR',status:'processed'}}}});return fetch(origin+'/api/v1/webhooks/payments/razorpay',{method:'POST',headers:{'Content-Type':'application/json','X-Razorpay-Event-Id':randomUUID(),'X-Razorpay-Signature':createHmac('sha256',credentials.secret).update(raw).digest('hex')},body:raw});};
   assert.equal((await send(999,capture.provider_payment_id)).status,400);
   assert.equal((await send(1000,'pay_wrong')).status,400);
   assert.equal((await admin.query('SELECT status FROM studio.refunds WHERE id=$1',[refund.id])).rows[0].status,'unknown');
-  assert.equal((await send(1000,capture.provider_payment_id)).status,200);
-  assert.equal((await send(1000,capture.provider_payment_id)).status,200);
-  assert.equal((await admin.query('SELECT refunded_minor FROM studio.payment_captures WHERE id=$1',[capture.id])).rows[0].refunded_minor,'1000');
+  const dispute = 'disp_'+randomUUID();
+  const lost = () => sendRazorpayDispute(capture.provider_payment_id,dispute,'lost',1002,1000);
+  const concurrent = await Promise.all([
+    send(1000,capture.provider_payment_id),
+    send(1000,capture.provider_payment_id),
+    lost(),
+    lost(),
+  ]);
+  assert.deepEqual(concurrent.map(response => response.status), [200, 200, 200, 200]);
+  assert.equal((await sendRazorpayDispute(capture.provider_payment_id,dispute,'won',1001,1000)).status,200);
+  assert.equal((await admin.query("SELECT count(*)::int AS count FROM studio.audit_events WHERE action='refund.completed' AND target_id=$1",
+    [refund.id])).rows[0].count, 1);
+  const { rows: [after] } = await admin.query('SELECT refunded_minor,allocated_minor,dispute_hold FROM studio.payment_captures WHERE id=$1',[capture.id]);
+  assert.deepEqual(after,{refunded_minor:'1000',allocated_minor:capture.allocated_minor,dispute_hold:true});
+  const {rows:[evidence]} = await admin.query("SELECT status FROM studio.razorpay_disputes WHERE provider_dispute_id=$1",[dispute]);
+  assert.equal(evidence.status,'lost');
+  assert.equal((await request(`/staff/payments/${capture.id}/refunds`,'POST',{amountMinor:'1',reason:'Synthetic overlap'},'owner',randomUUID())).error.code,'PAYMENT_DISPUTED');
+});
+
+test("F20 refunds require independent review, retain evidence, and respect revoked access", async t => {
+  const { PaymentGateway } = await import('../packages/integrations/payments.js');
+  const { rows: [capture] } = await admin.query(`
+    INSERT INTO studio.payment_captures(attempt_id,provider,provider_payment_id,amount_minor,currency)
+    SELECT a.id,'razorpay',$2,500,'INR' FROM studio.payment_attempts a
+    JOIN studio.payment_obligations o ON o.id=a.obligation_id
+    WHERE o.order_id=$1 AND a.provider='razorpay' AND a.status='captured' LIMIT 1 RETURNING id,provider_payment_id`,
+    [orderId, `pay_${randomUUID()}`]);
+  assert.ok(capture);
+  const reviewer = randomUUID(), token = randomUUID();
+  await admin.query("INSERT INTO studio.users(id,email,role) VALUES($1,$2,'finance')",[reviewer, reviewer+'@example.test']);
+  await admin.query("INSERT INTO studio.staff_client_members(client_id,user_id) VALUES($1,$2)",[clientId, reviewer]);
+  await admin.query(`INSERT INTO studio.sessions(token_digest,user_id,csrf_digest,mfa,expires_at)
+    VALUES($1,$2,$3,true,now()+interval '1 hour')`,[digest(credentials.secret,token), reviewer, digest(credentials.secret,csrf)]);
+  const gateway = t.mock.method(PaymentGateway.prototype, 'refund', async (paymentId: string, amount: string, receipt: string) => {
+    assert.equal(paymentId, capture.provider_payment_id);
+    return {id:`rfnd_${receipt}`,payment_id:paymentId,receipt,amount:Number(amount),currency:'INR',status:'processed'};
+  });
+  const path = `/staff/payments/${capture.id}/refunds`;
+  const body = {amountMinor:'500', reason:'Synthetic duplicate charge report'};
+  const key = randomUUID();
+  const created = await request(path, 'POST', body, 'owner', key);
+  assert.equal(created.status, 200);
+  assert.equal(created.data.status, 'awaiting_review');
+  assert.equal((await request(path, 'POST', body, 'owner', key)).data.id, created.data.id);
+  assert.equal((await request(path, 'POST', body, 'owner', randomUUID())).error.code, 'REFUND_LIMIT');
+  const detailsPath = `/staff/refunds/${created.data.id}`;
+  const reviewPath = detailsPath + '/review';
+  const approve = {decision:'approve', reason:'Synthetic capture evidence verified'};
+  assert.equal((await request(reviewPath,'POST',approve,'owner',randomUUID())).error.code, 'REFUND_SELF_REVIEW');
+  const review = async (target: string, decision: typeof approve, idempotencyKey: string) => {
+    const response = await fetch(origin+`/api/v1${target}`, {
+      method:'POST', headers:{...headers('owner',idempotencyKey), Cookie:`studio=${token}`}, body:JSON.stringify(decision),
+    });
+    return {status: response.status, ...await response.json()};
+  };
+  const readReview = () => fetch(origin+`/api/v1${detailsPath}`, {headers:{...headers('owner'), Cookie:`studio=${token}`}});
+  const details = await readReview();
+  assert.equal(details.status,200);
+  assert.equal((await details.json()).data.request_reason,body.reason);
+  assert.equal((await request(detailsPath)).status,403);
+  await admin.query('UPDATE studio.staff_client_members SET revoked_at=now() WHERE client_id=$1 AND user_id=$2',[clientId,reviewer]);
+  assert.equal((await readReview()).status,404);
+  assert.equal((await review(reviewPath,approve,randomUUID())).status,404);
+  assert.equal(gateway.mock.callCount(),0);
+  await admin.query('UPDATE studio.staff_client_members SET revoked_at=NULL WHERE client_id=$1 AND user_id=$2',[clientId,reviewer]);
+  const decline = await review(reviewPath,{decision:'decline',reason:'Synthetic evidence incomplete'},randomUUID());
+  assert.equal(decline.status,200);
+  assert.equal(decline.data.status,'declined');
+  assert.equal((await request(path, 'POST', body, 'owner', key)).data.status, 'declined');
+  assert.equal(gateway.mock.callCount(),0);
+  const replacement = await request(path,'POST',body,'owner',randomUUID());
+  assert.equal(replacement.status,200);
+  const replacementReview = `/staff/refunds/${replacement.data.id}/review`;
+  const reviewKey = randomUUID();
+  const approvals = await Promise.all([review(replacementReview,approve,reviewKey),review(replacementReview,approve,reviewKey)]);
+  assert.deepEqual(approvals.map(result => result.status), [200,200]);
+  assert.equal(gateway.mock.callCount(),1);
+  assert.equal((await review(replacementReview,approve,reviewKey)).data.status,'succeeded');
+  const {rows: evidence} = await admin.query(`SELECT actor_id,action,summary FROM studio.audit_events
+    WHERE target_id=$1 ORDER BY id`,[replacement.data.id]);
+  assert.deepEqual(evidence.map(row => [row.actor_id,row.action,row.summary.reason]), [
+    [ownerId,'refund.requested',body.reason], [reviewer,'refund.approved',approve.reason], [null,'refund.completed',undefined],
+  ]);
+  assert.equal((await admin.query('SELECT refunded_minor FROM studio.payment_captures WHERE id=$1',[capture.id])).rows[0].refunded_minor,'500');
 });
 
 test('duplicate catalog slugs return a safe conflict instead of an infrastructure error',async()=>{
@@ -966,6 +1103,17 @@ test('media processing verifies actual bytes, rejects infected files and creates
   const {createHash}=await import('node:crypto');
   const checksum=createHash('sha256').update(bytes).digest('hex');
   const storage=new Storage(runtime.registry.config);
+  const uploadPath = `/projects/${projectId}/uploads`;
+  const unsupported = await request(uploadPath, 'POST', {
+    kind: 'image', fileName: 'unsupported.svg', mime: 'image/svg+xml', sizeBytes: bytes.length, checksum,
+  }, 'owner');
+  assert.equal(unsupported.status, 422);
+  assert.equal(unsupported.error.code, 'UNSUPPORTED_MEDIA');
+  const oversized = await request(uploadPath, 'POST', {
+    kind: 'model', fileName: 'oversized.glb', mime: 'model/gltf-binary', sizeBytes: 8 * 1024 * 1024 + 1, checksum,
+  }, 'owner');
+  assert.equal(oversized.status, 413);
+  assert.equal(oversized.error.code, 'MODEL_PREVIEW_LIMIT');
   const workerDb=new Database(`postgresql://studio_worker:${credentials.worker}@127.0.0.1:${port}/studio_test`);
   t.after(()=>workerDb.close());
   const create=async(mime='image/png')=>{
@@ -985,6 +1133,37 @@ test('media processing verifies actual bytes, rejects infected files and creates
   assert.equal((await admin.query('SELECT state FROM studio.assets WHERE id=$1',[disguised.assetId])).rows[0].state,'rejected');
   const noScanner=await create();await assert.rejects(worker.processAsset(workerDb,storage,{scan:async()=>{throw Error('Scanner unavailable');}},runtime.registry.config,noScanner));
   assert.notEqual((await admin.query('SELECT state FROM studio.assets WHERE id=$1',[noScanner.assetId])).rows[0].state,'clean');
+  // F10-02: decompression bombs, archive bombs and hung converters fail safely (never clean, no preview).
+  const createWith=async(content:Buffer,mime:string,kind:'image'|'archive'|'video')=>{
+    const id=randomUUID(),key='quarantine/'+projectId+'/'+id,hash=createHash('sha256').update(content).digest('hex');
+    await storage.put(key,content,mime);
+    await admin.query(`INSERT INTO studio.assets(id,project_id,owner_id,kind,state,object_key,size_bytes,mime,original_name,checksum,storage_version) VALUES($1,$2,$3,$4,'quarantined',$5,$6,$7,'fixture',$8,'local-immutable')`,[id,projectId,buyerId,kind,key,content.length,mime,hash]);
+    return {assetId:id,projectId};
+  };
+  const stateOf=async(id:string)=>(await admin.query("SELECT a.state,(SELECT count(*)::int FROM studio.asset_variants v WHERE v.asset_id=a.id) AS previews FROM studio.assets a WHERE a.id=$1",[id])).rows[0];
+  const pixelBomb=await sharp({create:{width:9000,height:9000,channels:3,background:'#ffffff'}}).png({compressionLevel:9}).toBuffer();
+  assert.ok(pixelBomb.length<2*1024*1024,'fixture expands from a small file');
+  const bomb=await createWith(pixelBomb,'image/png','image');
+  await worker.processAsset(workerDb,storage,{scan:async()=> 'clean'},runtime.registry.config,bomb);
+  assert.deepEqual(await stateOf(bomb.assetId),{state:'rejected',previews:0});
+  const {crc32}=await import('node:zlib');
+  const inner=Buffer.alloc(64,0x41),name=Buffer.from('nested.zip');
+  const local=Buffer.alloc(30);local.writeUInt32LE(0x04034b50,0);local.writeUInt16LE(20,4);local.writeUInt32LE(crc32(inner),14);local.writeUInt32LE(inner.length,18);local.writeUInt32LE(inner.length,22);local.writeUInt16LE(name.length,26);
+  const central=Buffer.alloc(46);central.writeUInt32LE(0x02014b50,0);central.writeUInt16LE(20,4);central.writeUInt16LE(20,6);central.writeUInt32LE(crc32(inner),16);central.writeUInt32LE(inner.length,20);central.writeUInt32LE(inner.length,24);central.writeUInt16LE(name.length,28);
+  const body=Buffer.concat([local,name,inner]),end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(1,8);end.writeUInt16LE(1,10);end.writeUInt32LE(central.length+name.length,12);end.writeUInt32LE(body.length,16);
+  const archive=await createWith(Buffer.concat([body,central,name,end]),'application/zip','archive');
+  const scanner=new worker.ClamScanner({...runtime.registry.config,scanCommand:'synthetic-clamscan'},async()=>{
+    throw Object.assign(new Error('synthetic archive bomb'),{code:1,stdout:'input: Heuristics.Limits.Exceeded.MaxRecursion FOUND'});
+  });
+  await worker.processAsset(workerDb,storage,scanner,runtime.registry.config,archive);
+  assert.deepEqual(await stateOf(archive.assetId),{state:'rejected',previews:0});
+  const mp4=Buffer.concat([Buffer.from([0,0,0,0x18]),Buffer.from('ftypmp42'),Buffer.alloc(4),Buffer.from('mp42isom'),Buffer.alloc(32)]);
+  const video=await createWith(mp4,'video/mp4','video');
+  let timeouts:number[]=[];
+  const hung=async(_c:string,_a:string[],options:{timeout?:number})=>{timeouts.push(options.timeout??0);throw Object.assign(new Error('converter timed out'),{killed:true,signal:'SIGTERM',code:null});};
+  await assert.rejects(worker.processAsset(workerDb,storage,{scan:async()=> 'clean'},{...runtime.registry.config,ffmpegCommand:'ffmpeg',ffprobeCommand:'ffprobe'},video,hung));
+  assert.deepEqual(timeouts,[120000]);
+  assert.deepEqual(await stateOf(video.assetId),{state:'failed',previews:0});
   const makeModel=async (content:Buffer)=>{
     const hash=createHash('sha256').update(content).digest('hex');
     const upload=await request('/projects/'+projectId+'/uploads','POST',{
@@ -996,6 +1175,15 @@ test('media processing verifies actual bytes, rejects infected files and creates
     assert.equal((await request('/uploads/'+upload.data.id+'/complete','POST',{},'owner')).status,200);
     const job={projectId,assetId:upload.data.assetId};
     await worker.processAsset(workerDb,storage,{scan:async()=> 'clean'},runtime.registry.config,job);
+    const { rows: [asset] } = await admin.query("SELECT state,clean_key FROM studio.assets WHERE id=$1", [job.assetId]);
+    if (asset.state === "clean") {
+      const replay = await fetch(origin+upload.data.upload.path, {
+        method:"PUT", headers:upload.data.upload.headers, body:new Uint8Array(content),
+      });
+      assert.equal(replay.status, 401);
+      assert.equal((await replay.json()).error.code, "UPLOAD_EXPIRED");
+      assert.equal((await storage.head(asset.clean_key)).checksum, hash);
+    }
     return job.assetId;
   };
   const model=await makeModel(modelFixture());
@@ -1062,8 +1250,21 @@ test("F24 reports expose only scoped aggregates and expire exported snapshots",a
   const path="/staff/finance-report-exports/"+first.data.id;
   assert.deepEqual((await request(path,"GET",undefined,"owner")).data.report,report.data);
   assert.equal((await request(path,"GET",undefined,"buyer")).status,403);
+  const secondExportPath = `/staff/organizations/${otherClient}/finance-report-exports`;
+  const second = await request(secondExportPath, "POST", input, "owner", key);
+  assert.equal(second.status, 200);
+  assert.notEqual(second.data.id, first.data.id);
+  const secondPath = `/staff/finance-report-exports/${second.data.id}`;
+  const secondReport = await request(secondPath, "GET", undefined, "owner");
+  assert.equal(secondReport.status, 200);
+  assert.deepEqual(secondReport.data.report.currencies.map((entry: {booked_minor: string}) => entry.booked_minor), ["8645"]);
   await admin.query("UPDATE studio.staff_client_members SET revoked_at=now() WHERE client_id=$1 AND user_id=$2",[clientId,ownerId]);
-  try {assert.equal((await request(path,"GET",undefined,"owner")).status,404);}
+  try {
+    assert.equal((await request(path,"GET",undefined,"owner")).status,404);
+    assert.equal((await request(exportPath,"POST",input,"owner",key)).status,404);
+    assert.equal((await request(exportPath,"POST",input,"owner",randomUUID())).status,404);
+    assert.equal((await request(secondPath,"GET",undefined,"owner")).status,200);
+  }
   finally {await admin.query("UPDATE studio.staff_client_members SET revoked_at=NULL WHERE client_id=$1 AND user_id=$2",[clientId,ownerId]);}
   await admin.query("UPDATE studio.finance_report_exports SET expires_at=now()-interval '1 minute' WHERE id=$1",[first.data.id]);
   assert.equal((await request(path,"GET",undefined,"owner")).status,404);
@@ -1140,7 +1341,7 @@ test("F25 private API responses are neither shared cache entries nor indexable",
 test("F27 operations health is owner-only and exposes queue aggregates without payloads",async()=>{
   const workerDb=new Database(`postgresql://studio_worker:${credentials.worker}@127.0.0.1:${port}/studio_test`);
   try{
-    await workerDb.pool.query("INSERT INTO studio.worker_heartbeats(lane,status) VALUES('billing','recovery_hold')");
+    await workerDb.pool.query("INSERT INTO studio.worker_heartbeats(lane,status) VALUES('billing','recovery_hold') ON CONFLICT(lane) DO UPDATE SET status=EXCLUDED.status");
     const result=await request("/staff/operations/health","GET",undefined,"owner");
     assert.equal(result.status,200);
     assert.equal(result.data.workers.find((worker:{lane:string})=>worker.lane==="billing").status,"recovery_hold");
@@ -1159,12 +1360,134 @@ test('mail worker consumes encrypted envelopes using its restricted role and ret
   const workerDb=new Database(`postgresql://studio_worker:${credentials.worker}@127.0.0.1:${port}/studio_test`);t.after(()=>workerDb.close());
   const email=randomUUID()+'@example.test';assert.equal((await request('/auth/challenges','POST',{email})).status,200);
   const job=(await admin.query("SELECT id,type,payload FROM studio.outbox WHERE type='mail' ORDER BY created_at DESC LIMIT 1")).rows[0];
+  const envelopeId = job.payload.envelopeId;
+  const { rows: [original] } = await admin.query('SELECT ciphertext FROM studio.secure_envelopes WHERE id=$1', [envelopeId]);
   const handler=worker.createJobHandler(workerDb,{...runtime.registry.config,mailRoot:root});
-  await handler(job);await handler(job);
+  await handler(job);
+  const messagePath = path.join(root, job.id + '.json');
+  const written = await readFile(messagePath, 'utf8');
+  // Recreate the state left behind when the worker writes the file but its transaction rolls back.
+  await admin.query('UPDATE studio.secure_envelopes SET consumed_at=NULL,ciphertext=$2 WHERE id=$1', [envelopeId, original.ciphertext]);
+  await Promise.all([handler(job), handler(job)]);
   const files=await readdir(root);assert.equal(files.length,1);
-  const message=JSON.parse(await readFile(path.join(root,files[0]!), 'utf8'));
+  assert.equal(await readFile(messagePath, 'utf8'), written);
+  const message=JSON.parse(written);
   assert.equal(message.to,email);assert.match(message.text,/\d{6}/);
-  assert.ok((await admin.query('SELECT consumed_at FROM studio.secure_envelopes WHERE id=$1',[job.payload.envelopeId])).rows[0].consumed_at);
+  const { rows: [consumed] } = await admin.query('SELECT consumed_at,ciphertext FROM studio.secure_envelopes WHERE id=$1',[envelopeId]);
+  assert.ok(consumed.consumed_at);
+  assert.equal(consumed.ciphertext, '');
+});
+
+test('F19-03/F08-01 live project events: tenant-scoped rooms, revocation and bounded reconnects',async t=>{
+  const {eventStreamLimits}=await import('../apps/api/src/modules/project-workspace.js');
+  const streamToken=randomUUID();
+  await admin.query(`INSERT INTO studio.sessions(token_digest,user_id,csrf_digest,mfa,expires_at) VALUES($1,$2,$3,false,now()+interval '1 hour')`,[digest(credentials.secret,streamToken),buyerId,digest(credentials.secret,csrf)]);
+  const streamHeaders={Cookie:'studio='+streamToken,'X-CSRF-Token':csrf};
+  const url=origin+'/api/v1/projects/'+projectId+'/events';
+  const controllers:AbortController[]=[];t.after(()=>controllers.forEach(c=>c.abort()));
+  const open=async(h:Record<string,string>)=>{const c=new AbortController();controllers.push(c);return fetch(url,{headers:h,signal:c.signal});};
+  // Another tenant cannot join this project's room.
+  const foreign=await open(headers('other'));
+  assert.equal(foreign.status,404);
+  // The member receives a minimal versioned event for new activity.
+  const live=await open(streamHeaders);
+  assert.equal(live.status,200);
+  assert.match(live.headers.get('content-type')??'',/text\/event-stream/);
+  const reader=live.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let text='';
+  const until=async(pattern:RegExp,ms:number)=>{const end=Date.now()+ms;while(!pattern.test(text)){assert.ok(Date.now()<end,'timed out waiting for '+pattern+' in '+text);const part=await Promise.race([reader.read(),new Promise<{done:true,value:undefined}>(r=>setTimeout(()=>r({done:true,value:undefined}),end-Date.now()))]);if(part.done)break;text+=part.value;}};
+  await until(/retry: 5000/,3000);
+  await admin.query("INSERT INTO studio.project_activity(project_id,kind,value) VALUES($1,'stage_changed','in_review')",[projectId]);
+  await until(/"v":1,"id":"[0-9a-f-]+","kind":"stage_changed"/,4000);
+  assert.doesNotMatch(text,/in_review/,'event payload stays minimal; details come from the REST activity endpoint');
+  // Revoking the session ends the stream promptly and sends no further events.
+  const revokedAt=Date.now();
+  await admin.query("UPDATE studio.sessions SET revoked_at=now() WHERE token_digest=$1",[digest(credentials.secret,streamToken)]);
+  await until(/event: revoked/,3000);
+  assert.ok(Date.now()-revokedAt<=2500,'revocation closed the stream within 2.5 s');
+  await admin.query("INSERT INTO studio.project_activity(project_id,kind,value) VALUES($1,'stage_changed','after_revoke')",[projectId]);
+  await new Promise(r=>setTimeout(r,1500));
+  assert.equal((text.match(/"kind":"stage_changed"/g)??[]).length,1);
+  assert.equal((await open(streamHeaders)).status,401);
+  // Reconnect storms are bounded: concurrent streams per user, then connects per minute.
+  const streams=[];for(let i=0;i<eventStreamLimits.perUser;i++)streams.push(await open(headers('buyer')));
+  assert.deepEqual(streams.map(s=>s.status),Array(eventStreamLimits.perUser).fill(200));
+  const extra=await open(headers('buyer'));assert.equal(extra.status,429);
+  assert.equal((await extra.json()).error.code,'STREAM_LIMIT');
+  controllers.forEach(c=>c.abort());await new Promise(r=>setTimeout(r,300));
+  let limited=0;
+  for(let i=0;i<eventStreamLimits.connectsPerMinute+2;i++){const c=new AbortController();const res=await fetch(url,{headers:headers('buyer'),signal:c.signal});if(res.status===429)limited++;c.abort();await new Promise(r=>setTimeout(r,20));}
+  assert.ok(limited>=1,'reconnect rate limit engaged');
+});
+
+test('F19-02 a lost queue is rebuilt from durable records without changing payment or approval state',async t=>{
+  const {rebuildQueue}=await import('../apps/worker/src/rebuild.js');
+  const {seal}=await import('../apps/api/src/platform/crypto.js');
+  const workerDb=new Database(`postgresql://studio_worker:${credentials.worker}@127.0.0.1:${port}/studio_test`);t.after(()=>workerDb.close());
+  const order=await makeCashfreeTestOrder();
+  const {rows:[obligation]}=await admin.query("SELECT id,status FROM studio.payment_obligations WHERE order_id=$1",[order.data.id]);
+  const {rows:[attempt]}=await admin.query("INSERT INTO studio.payment_attempts(obligation_id,provider,provider_order_id,status) VALUES($1,'razorpay',$2,'active') RETURNING id",[obligation.id,'order_'+randomUUID()]);
+  const {rows:[envelope]}=await admin.query("INSERT INTO studio.secure_envelopes(ciphertext,expires_at) VALUES($1,now()+interval '10 minutes') RETURNING id",[seal(credentials.envelope,{to:randomUUID()+'@example.test',subject:'Fixture',text:'Fixture'})]);
+  const snapshot=async()=>(await admin.query(`SELECT (SELECT status FROM studio.payment_attempts WHERE id=$1) AS attempt,
+    (SELECT status FROM studio.payment_obligations WHERE id=$2) AS obligation,
+    (SELECT count(*)::int FROM studio.payment_captures c WHERE c.attempt_id=$1) AS captures,
+    (SELECT count(*)::int FROM studio.approvals) AS approvals`,[attempt.id,obligation.id])).rows[0];
+  const before=await snapshot();
+  // Simulate queue loss: every job for this work is gone.
+  await admin.query("DELETE FROM studio.outbox WHERE payload->>'attemptId'=$1 OR payload->>'envelopeId'=$2",[attempt.id,envelope.id]);
+  const jobs=async()=>(await admin.query("SELECT type,status FROM studio.outbox WHERE payload->>'attemptId'=$1 OR payload->>'envelopeId'=$2 ORDER BY type",[attempt.id,envelope.id])).rows;
+  assert.deepEqual(await jobs(),[]);
+  const rebuilt=await rebuildQueue(workerDb);
+  assert.ok(rebuilt.payments>=1&&rebuilt.mail>=1);
+  assert.deepEqual(await jobs(),[{type:'mail',status:'pending'},{type:'payment.reconcile',status:'pending'}]);
+  await rebuildQueue(workerDb);
+  assert.equal((await jobs()).length,2,'a second rebuild adds no duplicates');
+  assert.deepEqual(await snapshot(),before,'the queue holds no payment or approval authority');
+  assert.equal(before.attempt,'active');
+});
+
+test('F18-01 mail keys deduplicate; retries respect bounce/complaint suppression and per-recipient rate limits',async t=>{
+  const worker=await import('../apps/worker/src/handler.js');
+  const {seal}=await import('../apps/api/src/platform/crypto.js');
+  const {mkdtemp,readdir,rm}=await import('node:fs/promises');const os=await import('node:os');const path=await import('node:path');
+  const root=await mkdtemp(path.join(os.tmpdir(),'studio-mail-f18-'));t.after(()=>rm(root,{recursive:true,force:true}));
+  const workerDb=new Database(`postgresql://studio_worker:${credentials.worker}@127.0.0.1:${port}/studio_test`);t.after(()=>workerDb.close());
+  const config={...runtime.registry.config,mailRoot:root};
+  const handler=worker.createJobHandler(workerDb,config);
+  const queue=async(to:string,key:string)=>{
+    const {rows:[envelope]}=await admin.query("INSERT INTO studio.secure_envelopes(ciphertext,expires_at) VALUES($1,now()+interval '10 minutes') RETURNING id",[seal(credentials.envelope,{to,subject:'Fixture',text:'Fixture notice'})]);
+    const {rows:[job]}=await admin.query("INSERT INTO studio.outbox(type,dedupe_key,payload) VALUES('mail',$1,$2) ON CONFLICT(dedupe_key) DO NOTHING RETURNING id,type,payload",[key,JSON.stringify({envelopeId:envelope.id})]);
+    return job;
+  };
+  // Recipient + event + channel key: a second enqueue of the same notice creates no second job.
+  const person=randomUUID()+'@example.test',eventKey='mail:'+person+':review.ready:v1';
+  const first=await queue(person,eventKey);assert.ok(first);
+  assert.equal(await queue(person,eventKey),undefined);
+  await handler(first);
+  assert.equal((await readdir(root)).length,1);
+  // A bounced address is skipped on every later notice and retry, and nothing is sent.
+  const bounced=randomUUID()+'@example.test';
+  await worker.suppressRecipient(workerDb,config,bounced,'bounce');
+  const toBounced=await queue(bounced,'mail:'+bounced+':payment.due:v1');
+  await handler(toBounced);await handler(toBounced);
+  assert.equal((await readdir(root)).length,1);
+  assert.ok((await admin.query("SELECT consumed_at FROM studio.secure_envelopes WHERE id=$1",[toBounced.payload.envelopeId])).rows[0].consumed_at);
+  assert.equal((await admin.query("SELECT count(*)::int n FROM studio.audit_events WHERE action='mail.suppressed' AND target_id=$1",[toBounced.payload.envelopeId])).rows[0].n,1);
+  const complained=randomUUID()+'@example.test';
+  await worker.suppressRecipient(workerDb,config,complained,'complaint');
+  await handler(await queue(complained,'mail:'+complained+':update:v1'));
+  assert.equal((await readdir(root)).length,1);
+  // Per-recipient cap: the 11th mail in an hour is deferred (retryable error) and stays unsent.
+  const busy=randomUUID()+'@example.test';
+  for(let i=0;i<worker.mailPerRecipientHour;i++)await handler(await queue(busy,'mail:'+busy+':notice-'+i));
+  assert.equal((await readdir(root)).length,1+worker.mailPerRecipientHour);
+  const over=await queue(busy,'mail:'+busy+':notice-over');
+  await assert.rejects(handler(over),{code:'MAIL_RATE_LIMITED'});
+  assert.equal((await readdir(root)).length,1+worker.mailPerRecipientHour);
+  assert.equal((await admin.query("SELECT consumed_at FROM studio.secure_envelopes WHERE id=$1",[over.payload.envelopeId])).rows[0].consumed_at,null);
+  // The suppression list is invisible to the API role and stores no plain address.
+  await assert.rejects(runtime.db.tx(undefined,tx=>tx.query('SELECT 1 FROM studio.mail_suppressions')),{code:'42501'});
+  assert.equal((await admin.query("SELECT count(*)::int n FROM studio.mail_suppressions WHERE recipient_hash LIKE '%@%'")).rows[0].n,0);
 });
 
 test('final delivery requires current approval and payment and withdrawal invalidates issued downloads',async t=>{
@@ -1182,7 +1505,9 @@ test('final delivery requires current approval and payment and withdrawal invali
     "INSERT INTO studio.payment_attempts(obligation_id,provider,provider_order_id,status) VALUES($1,'razorpay',$2,'active')",
     [obligation.id, providerOrder],
   );
-  const providerPayment = randomUUID();
+  const providerPayment = 'pay_'+randomUUID();
+  const earlyDispute = 'disp_'+randomUUID();
+  assert.equal((await sendRazorpayDispute(providerPayment,earlyDispute,'created',2000,1900)).status,200);
   const raw = JSON.stringify({ event: "payment.captured", payload: { payment: { entity: {
     id: providerPayment, order_id: providerOrder, amount: 1900, currency: "INR", status: "captured",
   } } } });
@@ -1191,6 +1516,12 @@ test('final delivery requires current approval and payment and withdrawal invali
     "X-Razorpay-Signature":createHmac("sha256",credentials.secret).update(raw).digest("hex"),
   }, body:raw });
   assert.equal((await captured.json()).data.captured, true);
+  const captureState = async () => (await admin.query(
+    'SELECT dispute_hold,allocated_minor,refunded_minor FROM studio.payment_captures WHERE provider_payment_id=$1',[providerPayment],
+  )).rows[0];
+  assert.deepEqual(await captureState(),{dispute_hold:true,allocated_minor:'1900',refunded_minor:'0'});
+  assert.equal((await sendRazorpayDispute(providerPayment,earlyDispute,'won',2001,1900)).status,200);
+  assert.equal((await captureState()).dispute_hold,false);
   for(const status of ['queued','in_progress','in_review']){
     const current=(await request('/projects/'+pid)).data;
     assert.equal((await request('/staff/projects/'+pid+'/transitions','POST',{status,expectedRevision:current.revision,reason:'Synthetic delivery flow'},'owner')).status,200);
@@ -1254,6 +1585,13 @@ test('final delivery requires current approval and payment and withdrawal invali
   assert.equal((await fetch(origin+download.data.path,{headers:{...headers('buyer'),Range:'bytes=2-6'}})).status,409);
   await admin.query("UPDATE studio.payment_obligations SET status='satisfied' WHERE order_id=$1",[purchase.data.id]);
   const rangeOptions={headers:{...headers('buyer'),Range:'bytes=2-6'}};
+  const deliveryDispute = 'disp_'+randomUUID();
+  assert.equal((await sendRazorpayDispute(providerPayment,deliveryDispute,'created',2010,1900)).status,200);
+  assert.equal((await fetch(origin+download.data.path,rangeOptions)).status,409);
+  assert.equal((await sendRazorpayDispute(providerPayment,deliveryDispute,'won',2011,1900)).status,200);
+  const resumed = await fetch(origin+download.data.path,rangeOptions);
+  assert.equal(resumed.status,206);
+  assert.deepEqual(Buffer.from(await resumed.arrayBuffer()),bytes.subarray(2,7));
   const filePath=(await import("node:path")).resolve(runtime.registry.config.storageRoot??".local/storage",key);
   const { rename }=await import("node:fs/promises");
   const moved=filePath+".test-unavailable";
@@ -1329,6 +1667,53 @@ test('final delivery requires current approval and payment and withdrawal invali
       stream.destroy();
     }
   });
+  await t.test("placing a project on hold terminates an active final download", async t => {
+    const ticket = await request('/assets/'+assetId+'/downloads','POST',{variant:'original',releaseId:released.data.id});
+    assert.equal(ticket.status, 200);
+    const { Readable } = await import('node:stream');
+    const { setTimeout: delay } = await import('node:timers/promises');
+    const stream = Readable.from((async function* () {
+      while (true) {
+        yield bytes;
+        await delay(50);
+      }
+    })());
+    const storage = t.mock.method(Storage.prototype, 'download', async () => ({
+      stream, disposition: 'attachment', mime: 'application/octet-stream',
+    }));
+    const controller = new AbortController();
+    try {
+      const response = await fetch(origin+ticket.data.path,{headers:headers('buyer'),signal:controller.signal});
+      assert.equal(response.status, 200);
+      const reader = response.body!.getReader();
+      assert.equal((await reader.read()).done, false);
+      await admin.query("UPDATE studio.projects SET status='on_hold' WHERE id=$1",[pid]);
+      const heldAt = performance.now();
+      const consume = async () => {
+        while (!(await reader.read()).done) { /* drain the stream */ }
+      };
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await assert.rejects(Promise.race([
+          consume(),
+          new Promise<void>(resolve => { timeout = setTimeout(resolve, 7500); }),
+        ]));
+      } finally {
+        if (timeout) clearTimeout(timeout);
+      }
+      // F16-03: measured bound = recheck interval (5 s) + recheck timeout (2 s).
+      const terminatedAfterMs = Math.round(performance.now() - heldAt);
+      assert.ok(terminatedAfterMs <= 7000, "in-flight download ended " + terminatedAfterMs + " ms after the hold");
+      console.log("F16-03 in-flight termination after hold: " + terminatedAfterMs + " ms");
+      const retry = await fetch(origin+ticket.data.path,{...rangeOptions,signal:controller.signal});
+      assert.equal(retry.status, 404);
+      assert.equal(storage.mock.callCount(), 1);
+    } finally {
+      controller.abort();
+      stream.destroy();
+      await admin.query("UPDATE studio.projects SET status='delivered' WHERE id=$1",[pid]);
+    }
+  });
   const notices=await request('/notifications');
   assert.ok(notices.data.some((notice: { release_id: string; href: string })=>notice.release_id===released.data.id && notice.href==='/live'));
   assert.equal((await request('/notifications','GET',undefined,'other')).data.length,0);
@@ -1342,7 +1727,10 @@ test('final delivery requires current approval and payment and withdrawal invali
     ON e.id=(j.payload->>'envelopeId')::uuid WHERE j.dedupe_key=$1`,['delivery:'+released.data.id])).rows;
   assert.equal(mail.length,1);
   const notice=unseal<{ text:string }>(credentials.envelope,mail[0].ciphertext);
-  assert.match(notice.text,/\/live$/);
+  const portal = new URL(notice.text.slice(notice.text.lastIndexOf(" ") + 1));
+  assert.equal(portal.origin, runtime.registry.config.origin);
+  assert.equal(portal.pathname, "/live");
+  assert.deepEqual([...portal.searchParams], [["project", pid], ["view", "payment"]]);
   assert.doesNotMatch(notice.text,/approved\.png|\/downloads\/|X-Amz-/);
   assert.equal((await request('/delivery-releases/'+released.data.id+'/acknowledge','POST',{})).status,200);
   assert.equal((await request('/projects/'+pid)).data.status,'completed');
@@ -1362,13 +1750,21 @@ test("F17 durable messaging preserves edit history and isolates internal events"
   assert.equal(edited.status,200);
   assert.equal((await request(path,"POST",{body:"Stale edit",replaces:initial.sequence},"buyer",randomUUID())).status,409);
   const privateAsset=randomUUID(), sharedAsset=randomUUID(), dirtyAsset=randomUUID();
+  const { Storage } = await import('../packages/integrations/storage.js');
+  const { default: sharp } = await import('sharp');
+  const previewBytes = await sharp({create:{width:8,height:8,channels:3,background:'#7040cc'}}).jpeg().toBuffer();
+  const storage = new Storage(runtime.registry.config);
   for(const [asset,state] of [[privateAsset,"clean"],[sharedAsset,"clean"],[dirtyAsset,"pending"]]){
     await admin.query(`INSERT INTO studio.assets(id,project_id,owner_id,kind,state,object_key,size_bytes,mime,original_name)
       VALUES($1,$2,$3,'image',$4,$5,1,'image/png','attachment.png')`,[asset,projectId,ownerId,state,'quarantine/'+projectId+'/'+asset]);
-    if(state==="clean") await admin.query(
-      "INSERT INTO studio.asset_variants(project_id,asset_id,kind,key,checksum,metadata) VALUES($1,$2,'preview',$3,$4,'{}')",
-      [projectId,asset,'preview/'+projectId+'/'+asset+'.jpg',"a".repeat(64)],
-    );
+    if (state === "clean") {
+      const previewKey = `preview/${projectId}/${asset}.jpg`;
+      const stored = await storage.put(previewKey, previewBytes, 'image/jpeg');
+      await admin.query(
+        "INSERT INTO studio.asset_variants(project_id,asset_id,kind,key,checksum,metadata) VALUES($1,$2,'preview',$3,$4,$5)",
+        [projectId, asset, previewKey, stored.checksum, JSON.stringify({storageVersion: stored.version})],
+      );
+    }
   }
   const note=await request(path,"POST",{body:"Internal note sentinel",visibility:"internal",attachments:[privateAsset]},"owner",randomUUID());
   assert.equal(note.status,200);
@@ -1389,7 +1785,16 @@ test("F17 durable messaging preserves edit history and isolates internal events"
   const afterNote=await request(path+"?after="+edited.data.sequence);
   assert.deepEqual(afterNote.data.events.map((event:{attachment_ids:string[]})=>event.attachment_ids),[[sharedAsset]]);
   assert.equal((await request('/assets/'+privateAsset+'/downloads','POST',{variant:'preview'})).status,404);
-  assert.equal((await request('/assets/'+sharedAsset+'/downloads','POST',{variant:'preview'})).status,200);
+  const preview = await request('/assets/'+sharedAsset+'/downloads','POST',{variant:'preview'});
+  assert.equal(preview.status, 200);
+  const stranger = await fetch(origin+preview.data.path,{headers:headers('other')});
+  assert.equal(stranger.status, 401);
+  const downloaded = await fetch(origin+preview.data.path,{headers:headers('buyer')});
+  assert.equal(downloaded.status, 200);
+  assert.equal(downloaded.headers.get('content-type'), 'application/octet-stream');
+  assert.equal(downloaded.headers.get('content-disposition'), 'attachment; filename="preview.jpg"');
+  assert.equal(downloaded.headers.get('x-content-type-options'), 'nosniff');
+  assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()), previewBytes);
   assert.equal((await request('/assets/'+sharedAsset+'/downloads','POST',{variant:'original'})).status,404);
   assert.equal((await admin.query("SELECT count(*)::int AS n FROM studio.outbox WHERE payload::text LIKE '%Internal note sentinel%'")).rows[0].n,0);
 });
@@ -1951,6 +2356,23 @@ test("contact APIs expose supplied India details and limit repeated enquiries", 
   assert.ok(limited.headers.get("retry-after"));
   assert.equal((await admin.query("SELECT 1 FROM studio.enquiries WHERE email=$1", [email])).rowCount, 3);
   assert.equal((await fetch(origin + "/api/v1/enquiries")).status, 404);
+});
+
+test("a long project enquiry is received once across retries", async () => {
+  const email = randomUUID() + "@example.test";
+  const brief = "Reviewed listing package with product and deliverable details. ".repeat(240).trim();
+  const requestId = randomUUID();
+  const send = (payload: object) => fetch(origin + "/api/v1/enquiries", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  });
+  assert.equal((await send({ email, message: brief })).status, 400);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = await send({ email, brief, requestId });
+    assert.equal(result.status, 200);
+    assert.deepEqual(await result.json(), { data: { accepted: true } });
+  }
+  const { rows } = await admin.query("SELECT kind,body FROM studio.enquiries WHERE email=$1", [email]);
+  assert.deepEqual(rows, [{ kind: "quote", body: brief }]);
 });
 
 test("submitted brief snapshots preserve earlier versions and respect project access", async () => {

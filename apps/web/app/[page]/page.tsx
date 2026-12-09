@@ -8,7 +8,7 @@ type Props = { params: Promise<{ page: string }> };
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return Object.keys(publicPages).filter(page => page !== "work" && page !== "insights" && page !== "contact" && page !== "live" && page !== "start").map(page => ({ page }));
+  return Object.keys(publicPages).filter(page => page !== "work" && page !== "about" && page !== "services" && page !== "insights" && page !== "contact" && page !== "live" && page !== "start").map(page => ({ page }));
 }
 
 export async function generateMetadata({ params }: Props) {

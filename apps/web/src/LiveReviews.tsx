@@ -47,10 +47,12 @@ function ThreadItem({
   thread,
   request,
   refresh,
+  pin,
 }: {
   thread: Thread;
   request: ReviewRequest;
   refresh: () => Promise<void>;
+  pin?: number;
 }) {
   const [replies, setReplies] = useState<Reply[]>();
   const [body, setBody] = useState("");
@@ -72,13 +74,12 @@ function ThreadItem({
       <p>
         <strong>
           {thread.visibility === "internal" ? "Staff only · " : ""}
-          {thread.asset_id ? "File " + thread.asset_id.slice(0, 8) + " · " : ""}
           {thread.kind === "pdf"
             ? `PDF page ${thread.page}`
             : thread.kind === "video"
               ? `Video at ${(thread.time_ms ?? 0) / 1000}s`
               : thread.kind === "image"
-                ? `Image at ${Math.round((thread.x ?? 0) * 100)}%, ${Math.round((thread.y ?? 0) * 100)}%`
+                ? (pin ? `Pin ${pin}` : "Pinned change")
                 : "General feedback"}
         </strong>
       </p>
@@ -203,6 +204,7 @@ export function LiveReviews({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const noteRef = useRef<HTMLTextAreaElement>(null);
   const attempt = useRef<{ body: string; key: string } | undefined>(undefined);
   async function run(action: () => Promise<void>) {
     if (busy) return;
@@ -269,6 +271,13 @@ export function LiveReviews({
     return () => { active = false; };
   }, [initialVersion, deliverableId, request]);
 
+  useEffect(() => {
+    if (initialVersion) return;
+    void loadVersions().catch(() => setError("Review unavailable. Reload the page to try again."));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deliverableId]);
+  useEffect(() => { if (pendingMark) noteRef.current?.focus({ preventScroll: true }); }, [pendingMark]);
+  const pinned = threads.filter((thread) => thread.asset_id && thread.x !== null && thread.y !== null);
   const current = versions.find((version) => version.id === selected);
   const latest = versions.find((version) => version.published_at && !version.withdrawn_at);
   async function loadVersions(preferred?: string) {
@@ -294,7 +303,7 @@ export function LiveReviews({
           })
         }
       >
-        {open ? "Close feedback" : "Review feedback for " + title}
+        {open ? "Hide review" : "Open review"}
       </button>
       {open && (
         <div>
@@ -333,9 +342,8 @@ export function LiveReviews({
               {current?.published_at && <a className="quiet-link" href={`/live?project=${projectId}&view=review&version=${current.id}`}>Open link to version {current.number}</a>}
               {current && <ReviewArtwork key={current.id} assets={current.review_assets ?? []} request={request}
                 marks={[
-                  ...threads.flatMap((thread) => thread.asset_id && thread.x !== null && thread.y !== null
-                    ? [{ assetId: thread.asset_id, x: Number(thread.x), y: Number(thread.y) }] : []),
-                  ...(pendingMark ? [pendingMark] : []),
+                  ...pinned.map((thread, index) => ({ assetId: thread.asset_id!, x: Number(thread.x), y: Number(thread.y), n: index + 1 })),
+                  ...(pendingMark ? [{ ...pendingMark, n: pinned.length + 1, pending: true }] : []),
                 ]}
                 onMark={(id, mark) => {
                   setPendingMark({ assetId: id, ...mark });
@@ -366,7 +374,7 @@ export function LiveReviews({
                   </>}
                 </div>
               )}
-              {kind !== "general" && (
+              {kind !== "general" && kind !== "image" && (
                 <label className="catalog-field">
                   File to annotate
                   <select
@@ -393,10 +401,10 @@ export function LiveReviews({
                   </select>
                 </label>
               )}
-              <p>
+              {isStaff && <p>
                 Private media access remains subject to the secure file
                 pipeline. These controls do not unlock final files.
-              </p>
+              </p>}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -440,47 +448,23 @@ export function LiveReviews({
                   });
                 }}
               >
-                {pendingMark && <p role="status">Mark placed. Add its note below and save feedback.</p>}
+                {pendingMark && <p role="status" className="review-pin-status">
+                  <span aria-hidden="true">{pinned.length + 1}</span> Pin {pinned.length + 1} placed. Describe the change below.
+                  <button type="button" className="quiet-link" onClick={() => { setPendingMark(undefined); setKind("general"); }}>Remove pin</button>
+                </p>}
+                {kind === "image" && !pendingMark && <p className="review-pin-status">Click the design above to place your pin.</p>}
                 <label className="catalog-field">
-                  Feedback type
+                  Comment on
                   <select
                     value={kind}
                     onChange={(e) => { setKind(e.target.value); setPendingMark(undefined); }}
                   >
-                    <option value="general">General</option>
-                    <option value="image">Image position</option>
-                    <option value="video">Video timestamp</option>
-                    <option value="pdf">PDF page</option>
+                    <option value="general">The whole design</option>
+                    <option value="image">A pinned spot</option>
+                    {current?.review_assets?.some((a) => a.kind === "video") && <option value="video">A moment in the video</option>}
+                    {current?.review_assets?.some((a) => a.kind === "document") && <option value="pdf">A PDF page</option>}
                   </select>
                 </label>
-                {kind === "image" && (
-                  <>
-                    <label className="catalog-field">
-                      Horizontal position (%)
-                      <input
-                        required
-                        type="number"
-                        min="0"
-                        max="100"
-                        step="any"
-                        value={x}
-                        onChange={(e) => setX(e.target.value)}
-                      />
-                    </label>
-                    <label className="catalog-field">
-                      Vertical position (%)
-                      <input
-                        required
-                        type="number"
-                        min="0"
-                        max="100"
-                        step="any"
-                        value={y}
-                        onChange={(e) => setY(e.target.value)}
-                      />
-                    </label>
-                  </>
-                )}
                 {kind === "video" && (
                   <label className="catalog-field">
                     Time in seconds
@@ -508,8 +492,10 @@ export function LiveReviews({
                   </label>
                 )}
                 <label className="catalog-field">
-                  Your feedback
+                  {pendingMark ? "What should change at pin " + (pinned.length + 1) + "?" : "Your feedback"}
                   <textarea
+                    ref={noteRef}
+                    placeholder={pendingMark ? "For example: make the logo larger" : "Share what you think of this version"}
                     required
                     maxLength={10000}
                     value={body}
@@ -528,9 +514,9 @@ export function LiveReviews({
                 )}
                 <button
                   className="button primary"
-                  disabled={busy || !body.trim()}
+                  disabled={busy || !body.trim() || (kind === "image" && !pendingMark)}
                 >
-                  Save feedback
+                  {busy ? "Saving…" : pendingMark ? "Save pin " + (pinned.length + 1) : "Save feedback"}
                 </button>
               </form>
               <h4>Discussion</h4>
@@ -542,6 +528,7 @@ export function LiveReviews({
                       thread={t}
                       request={request}
                       refresh={refresh}
+                      pin={pinned.indexOf(t) + 1 || undefined}
                     />
                   ))}
                 </ul>
@@ -587,9 +574,7 @@ export function LiveReviews({
                 <ul>
                   {comparison.versions.map((v) => (
                     <li key={v.id}>
-                      Version {v.number}: {v.previewAssetIds.length} authorized
-                      preview reference(s). Visual media integration remains
-                      gated by F10.
+                      Version {v.number}: {v.previewAssetIds.length} preview image{v.previewAssetIds.length === 1 ? "" : "s"}
                     </li>
                   ))}
                 </ul>

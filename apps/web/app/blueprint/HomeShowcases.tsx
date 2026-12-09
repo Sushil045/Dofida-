@@ -3,15 +3,14 @@
 import { useState } from "react";
 import { projects } from "../../src/data";
 import styles from "./showcases.module.css";
+import artwork from "./work/collection.json";
 
 const product = projects[0];
-const featuredProjects = [{
-  slug: "fortune-dishwasher",
-  title: "Fortune dishwasher detergent",
-  category: "Listing graphics and A+ content",
-  image: "/assets/work-collection/fortune-dishwasher/01.webp",
-  alt: "Fortune dishwasher detergent listing artwork",
-}, ...projects];
+// One real project per service type, in collection order (shortcut: owner has not picked the featured set yet).
+const featuredProjects = ["fortune-dishwasher", "great-hornbill", "demezcla-clay-mask", "brahm-aura"].map(slug => {
+  const item = artwork.find(entry => entry.slug === slug)!;
+  return { slug, title: item.title, category: item.label, image: item.images[0].src, alt: `${item.title}, ${item.label.toLowerCase()} by Dofida` };
+});
 
 const deliverables = [
   {
@@ -83,7 +82,7 @@ export function FeaturedWork() {
         ))}
       </div>
       <article className={styles.featuredProject} aria-labelledby="featured-project-title">
-        <a className={styles.featuredImage} href={`/blueprint/work/${project.slug}`} aria-label={`Open ${project.title} case study`}>
+        <a className={styles.featuredImage} data-tilt href={`/work/${project.slug}`} aria-label={`Open ${project.title} case study`}>
           <div key={project.slug} className={styles.imageReveal} data-reveal={showReveal}>
             <img src={project.image} alt={project.alt} data-dofida-case-image={project.slug}
             width={1400} height={933} loading="lazy" />
@@ -91,8 +90,8 @@ export function FeaturedWork() {
           </div>
         </a>
         <div className={styles.projectNote}>
-          <div><h3 id="featured-project-title">{project.title}</h3><p>{selected === 0 ? "Artwork by the designer" : "Studio concept"}</p></div>
-          <a className={styles.detailLink} href={`/blueprint/work/${project.slug}`}>Read case study <span aria-hidden="true">↗</span></a>
+          <div><h3 id="featured-project-title">{project.title}</h3><p>{project.category}</p></div>
+          <a className={styles.detailLink} href={`/work/${project.slug}`}>Read case study <span aria-hidden="true">↗</span></a>
         </div>
       </article>
     </div>
@@ -116,33 +115,6 @@ export function DeliverableExplorer({ initialSelection = 0 }: { initialSelection
         <p>{item.use}</p>
         <a className={styles.detailLink} href={item.service}>Explore {item.label.toLowerCase()} services <span aria-hidden="true">↗</span></a>
       </div>
-    </div>
-  );
-}
-
-export function ExampleDelivery() {
-  const [selected, select] = useState(0);
-  const item = deliverables[selected];
-
-  return (
-    <div className={styles.delivery}>
-      <div>
-        <ul className={styles.fileList} aria-label="Example files">
-          {deliverables.map((option, index) => (
-            <li key={option.id}>
-              <button type="button" aria-pressed={index === selected} onClick={() => select(index)}>
-                <span>{option.filename}</span><span>{option.format}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <div className={styles.deliveryNote} aria-live="polite">
-          <h3>{item.output}</h3>
-          <p>{item.use}</p>
-          <p>Formats and sizes are agreed in your project scope.</p>
-        </div>
-      </div>
-      <ProductComposition item={item} />
     </div>
   );
 }

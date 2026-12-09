@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       const { value, done } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 20_000) {
+      if (size > 256 * 1024) {
         await reader.cancel();
         return respond({ error: "This inquiry is too large." }, 413);
       }

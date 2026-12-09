@@ -18,10 +18,15 @@ export default function PixelOpening() {
     const preview = choice === "scan" || choice === "diagonal" || choice === "center" || choice === "dissolve";
     const scan = choice !== "diagonal" && choice !== "center" && choice !== "dissolve";
     const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-    const referrer = document.referrer ? new URL(document.referrer) : null;
+    const pageWindow = window as Window & {
+      navigation?: { activation?: { from?: { url?: string } } };
+      dofidaInternalEntry?: boolean;
+    };
+    const previousUrl = pageWindow.navigation?.activation?.from?.url || document.referrer;
+    const referrer = previousUrl ? new URL(previousUrl) : null;
     const internal = referrer?.origin === location.origin;
     // Only explicit previews from Home can override the internal-entry rule.
-    if (entry?.type === "back_forward" ||
+    if (entry?.type === "back_forward" || pageWindow.dofidaInternalEntry ||
         (internal && (referrer.pathname !== location.pathname || !preview))) return;
     const key = "dofida:pixel-opening";
     try {

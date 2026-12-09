@@ -5,7 +5,8 @@ import type SMTPTransport from 'nodemailer/lib/smtp-transport/index.js';
 import {z} from 'zod';
 import type {Database} from '../../api/src/platform/database.js';
 import type {RuntimeConfig} from '../../api/src/platform/config.js';
-import {unseal} from '../../api/src/platform/crypto.js';
+import {digest,unseal} from '../../api/src/platform/crypto.js';
+import {audit,rateLimit} from '../../api/src/platform/outbox.js';
 import {ensure,AppError} from '../../api/src/platform/errors.js';
 import {Storage} from '../../../packages/integrations/storage.js';
 import {PaymentGateway} from '../../../packages/integrations/payments.js';
@@ -24,6 +25,13 @@ export function createJobHandler(db:Database,config:RuntimeConfig){
         if(!envelope||envelope.consumed_at)return;
         if(new Date(envelope.expires_at)>new Date()){
           const mail=z.object({to:z.email(),subject:z.string().max(300),text:z.string().max(20000)}).parse(unseal(config.envelopeKey,envelope.ciphertext));
+          // F18-01: suppressed recipients are skipped for good; per-recipient volume is capped and retried later.
+          const recipient=recipientHash(config,mail.to);
+          if((await tx.query('SELECT 1 FROM studio.mail_suppressions WHERE recipient_hash=$1',[recipient])).rowCount){
+            await tx.query("UPDATE studio.secure_envelopes SET consumed_at=now(),ciphertext='' WHERE id=$1",[id]);
+            await audit(tx,undefined,'mail.suppressed',id);return;
+          }
+          ensure(await rateLimit(db,'mail:'+recipient,mailPerRecipientHour,3600),429,'MAIL_RATE_LIMITED','Recipient mail limit reached; retrying later');
           if(config.mailTransport==='local'){
             ensure(!config.production,503,'MAIL_NOT_CONFIGURED','Development mail transport is unavailable in production');
             const root=path.resolve(config.mailRoot??'.local/mail');await mkdir(root,{recursive:true});
@@ -53,4 +61,11 @@ export function createJobHandler(db:Database,config:RuntimeConfig){
     }
     throw new AppError(422,'UNKNOWN_JOB_TYPE','No handler exists for this job type');
   };
+}
+
+export const mailPerRecipientHour=10;
+export function recipientHash(config:RuntimeConfig,email:string){return digest(config.secret,'mail-recipient:'+email.trim().toLowerCase());}
+// Called by the provider bounce/complaint webhook (simulated in tests until Resend is configured).
+export async function suppressRecipient(db:Database,config:RuntimeConfig,email:string,reason:'bounce'|'complaint'|'unsubscribe'){
+  await db.tx(undefined,tx=>tx.query('INSERT INTO studio.mail_suppressions(recipient_hash,reason) VALUES($1,$2) ON CONFLICT DO NOTHING',[recipientHash(config,email),reason]));
 }

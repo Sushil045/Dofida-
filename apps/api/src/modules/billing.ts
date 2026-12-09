@@ -11,7 +11,8 @@ import { audit, enqueue } from "../platform/outbox.js";
 import { PaymentGateway } from "../../../../packages/integrations/payments.js";
 import { empty, money } from "./catalog.js";
 import { cashfreePaymentEvent } from "../../../../packages/integrations/cashfree-webhook.js";
-import { createCashfreeSandboxOrder, readCashfreeSandboxCaptures } from "../../../../packages/integrations/cashfree.js";
+import { createCashfreeSandboxOrder, inspectCashfreeSandboxOrder } from "../../../../packages/integrations/cashfree.js";
+import { applyRazorpayDispute, lockRazorpayPayment, razorpayDisputeEvent } from "./payment-disputes.js";
 
 export async function applyCapture(
   tx: Tx,
@@ -24,6 +25,7 @@ export async function applyCapture(
   },
   provider: "razorpay" | "cashfree" = "razorpay",
 ) {
+  if (provider === "razorpay") await lockRazorpayPayment(tx, payment.id);
   const attempt = (
     await tx.query(
       `SELECT a.*,o.amount_minor,o.captured_minor,o.id AS target_obligation,ord.currency,ord.status AS order_status FROM studio.payment_attempts a JOIN studio.payment_obligations o ON a.obligation_id=o.id JOIN studio.orders ord ON ord.id=o.order_id WHERE a.provider_order_id=$1 AND a.provider=$2 FOR UPDATE OF a,o`,
@@ -130,7 +132,7 @@ export function billingRoutes(r: Registry) {
     }
   }
   r.add("POST", "/orders/:id/payment-attempts", "user", z.strictObject({
-    provider: z.enum(["cashfree", "razorpay"]).optional(),
+    provider: z.enum(["cashfree", "razorpay", "paypal"]).optional(),
     customerPhone: z.string().regex(/^[6-9]\d{9}$/).optional(),
     expectedObligationId: z.uuid().optional(),
   }), async (c, input) => {
@@ -143,6 +145,14 @@ export function billingRoutes(r: Registry) {
       "FORBIDDEN",
       "Tracking access cannot initiate payments",
     );
+    if (provider === "paypal") {
+      // F15-03: quote-locked INR orders are India-domestic; PayPal is never offered for them.
+      const order = (await c.db.tx(a, (tx) => tx.query("SELECT currency FROM studio.orders WHERE id=$1", [c.params.id]))).rows[0];
+      if (!order) throw missing();
+      ensure(order.currency !== "INR", 422, "PROVIDER_NOT_ELIGIBLE", "PayPal is offered only for international orders");
+      // shortcut: no PayPal adapter yet; enable it with sandbox credentials before offering international PayPal.
+      ensure(false, 503, "PAYMENTS_NOT_CONFIGURED", "PayPal checkout is not configured");
+    }
     ensure(
       provider === "cashfree"
         ? cashfree.sandboxClientId && cashfree.sandboxSecret && cashfree.webhookSecret
@@ -410,7 +420,8 @@ export function billingRoutes(r: Registry) {
       }
       const entity = event.payload?.payment?.entity,
         refund = event.payload?.refund?.entity;
-      const safe = entity
+      const dispute = razorpayDisputeEvent(event.event, event.created_at, event.payload?.dispute?.entity);
+      const safe = dispute ? {event:event.event, ...dispute} : entity
         ? {
             event: event.event,
             id: entity.id,
@@ -450,10 +461,12 @@ export function billingRoutes(r: Registry) {
           } else if (['refund.processed','refund.failed'].includes(event.event) && refund?.id) {
             ensure(refund.status===(event.event==='refund.processed'?'processed':'failed'),400,'INVALID_REFUND_EVENT','Refund event status is inconsistent');
             result=await applyRefund(tx,refund);
+          } else if (dispute) {
+            result = await applyRazorpayDispute(tx, dispute);
           }
           await tx.query(
-            `UPDATE studio.payment_events SET status='complete' WHERE id=$1`,
-            [row.id],
+            `UPDATE studio.payment_events SET status=$2 WHERE id=$1`,
+            [row.id, dispute && (result as {reconciliationRequired?: boolean}).reconciliationRequired ? "reconciliation_required" : "complete"],
           );
           return { accepted: true, ...(result as object) };
         },
@@ -465,19 +478,13 @@ export function billingRoutes(r: Registry) {
     "POST",
     "/staff/payments/:id/refunds",
     "staff",
-    z.strictObject({ amountMinor: money, reason: z.string().min(1).max(1000) }),
+    z.strictObject({ amountMinor: money, reason: z.string().trim().min(1).max(1000) }),
     async (c, d) => {
       const a = staff(c.actor, ["owner", "finance"]);
       recent(a);
-      ensure(
-        c.config.razorpay.key && c.config.razorpay.secret,
-        503,
-        "PAYMENTS_NOT_CONFIGURED",
-        "Payments are not configured",
-      );
       const amount = minorAmount(d.amountMinor);
       ensure(amount > 0n, 422, "INVALID_REFUND", "Refund must be positive");
-      const refund = await c.db.tx(a, async (tx) => {
+      return c.db.tx(a, async (tx) => {
         const capture = (
           await tx.query(
             "SELECT * FROM studio.payment_captures WHERE id=$1 FOR UPDATE",
@@ -486,7 +493,7 @@ export function billingRoutes(r: Registry) {
         ).rows[0];
         if (!capture) throw missing();
         ensure(capture.provider === "razorpay", 409, "REFUND_PROVIDER_UNAVAILABLE", "Refund reconciliation is unavailable for this payment provider");
-        return once(
+        const refund = await once(
           tx,
           c.config.secret,
           a.id,
@@ -494,9 +501,10 @@ export function billingRoutes(r: Registry) {
           c.key,
           d,
           async () => {
+            ensure(!capture.dispute_hold, 409, "PAYMENT_DISPUTED", "Reconcile the dispute before requesting another refund");
             const reserved = (
               await tx.query(
-                `SELECT coalesce(sum(amount_minor),0)::text AS amount FROM studio.refunds WHERE capture_id=$1 AND status IN('pending','unknown','succeeded')`,
+                `SELECT coalesce(sum(amount_minor),0)::text AS amount FROM studio.refunds WHERE capture_id=$1 AND status IN('awaiting_review','pending','unknown','succeeded')`,
                 [capture.id],
               )
             ).rows[0].amount;
@@ -508,8 +516,9 @@ export function billingRoutes(r: Registry) {
             );
             const row = (
               await tx.query(
-                "INSERT INTO studio.refunds(capture_id,amount_minor) VALUES($1,$2) RETURNING id",
-                [capture.id, d.amountMinor],
+                `INSERT INTO studio.refunds(capture_id,amount_minor,requested_by,request_reason,status)
+                 VALUES($1,$2,$3,$4,'awaiting_review') RETURNING id`,
+                [capture.id, d.amountMinor, a.id, d.reason],
               )
             ).rows[0];
             await audit(tx, a.id, "refund.requested", row.id, {
@@ -518,37 +527,72 @@ export function billingRoutes(r: Registry) {
             return row;
           },
         );
-      });
-      const claimed = await c.db.tx(
-        a,
-        async (tx) =>
-          (
-            await tx.query(
-              `UPDATE studio.refunds SET status='unknown' WHERE id=$1 AND status='pending' RETURNING id`,
-              [refund.id],
-            )
-          ).rowCount,
-      );
-      if (claimed) {
-        const capture = await c.db.tx(
-          a,
-          async (tx) =>
-            (
-              await tx.query(
-                "SELECT c.provider_payment_id,r.amount_minor FROM studio.refunds r JOIN studio.payment_captures c ON r.capture_id=c.id WHERE r.id=$1",
-                [refund.id],
-              )
-            ).rows[0],
+        const { rows: [saved] } = await tx.query(
+          "SELECT id,status,amount_minor,provider_ref FROM studio.refunds WHERE id=$1", [refund.id],
         );
+        return saved;
+      });
+    },
+  );
+  r.add("GET", "/staff/refunds/:id", "staff", empty, async c => {
+    const actor = staff(c.actor, ["owner", "finance"]);
+    return c.db.tx(actor, async tx => {
+      const { rows: [refund] } = await tx.query(
+        `SELECT r.id,r.status,r.amount_minor,r.requested_by,r.request_reason,r.reviewed_by,r.created_at,c.currency
+         FROM studio.refunds r JOIN studio.payment_captures c ON c.id=r.capture_id WHERE r.id=$1`,
+        [c.params.id],
+      );
+      if (!refund) throw missing();
+      return refund;
+    });
+  });
+  r.add(
+    "POST",
+    "/staff/refunds/:id/review",
+    "staff",
+    z.strictObject({ decision: z.enum(["approve", "decline"]), reason: z.string().trim().min(1).max(1000) }),
+    async (c, d) => {
+      const a = staff(c.actor, ["owner", "finance"]);
+      recent(a);
+      if (d.decision === "approve") {
+        ensure(c.config.razorpay.key && c.config.razorpay.secret, 503, "PAYMENTS_NOT_CONFIGURED", "Payments are not configured");
+      }
+      const refund = await c.db.tx(a, async (tx) => {
+        const { rows: [candidate] } = await tx.query(
+          `SELECT c.provider_payment_id FROM studio.refunds r JOIN studio.payment_captures c ON c.id=r.capture_id WHERE r.id=$1`,
+          [c.params.id],
+        );
+        if (!candidate) throw missing();
+        await lockRazorpayPayment(tx, candidate.provider_payment_id);
+        const { rows: [row] } = await tx.query(
+          `SELECT r.id,r.status,r.requested_by,r.reviewed_by,r.amount_minor,c.provider_payment_id,c.dispute_hold
+           FROM studio.refunds r JOIN studio.payment_captures c ON c.id=r.capture_id
+           WHERE r.id=$1 FOR UPDATE OF r`, [c.params.id],
+        );
+        if (!row) throw missing();
+        ensure(row.requested_by !== a.id, 403, "REFUND_SELF_REVIEW", "A different staff member must review the refund");
+        let dispatch = false;
+        await once(tx,c.config.secret,a.id,"refund-review:"+row.id,c.key,d,async () => {
+          ensure(row.status === "awaiting_review", 409, "REFUND_ALREADY_REVIEWED", "The refund is no longer awaiting review");
+          const approved = d.decision === "approve";
+          ensure(!approved || !row.dispute_hold, 409, "PAYMENT_DISPUTED", "Reconcile the dispute before approving a refund");
+          await tx.query("UPDATE studio.refunds SET status=$2,reviewed_by=$3 WHERE id=$1", [row.id, approved ? "unknown" : "declined", a.id]);
+          await audit(tx,a.id,approved ? "refund.approved" : "refund.declined",row.id,{reason:d.reason});
+          dispatch = approved;
+          return {id:row.id};
+        });
+        return { ...row, dispatch };
+      });
+      if (refund.dispatch) {
         try {
           const remote = await gateway.refund(
-            capture.provider_payment_id,
-            capture.amount_minor,
+            refund.provider_payment_id,
+            refund.amount_minor,
             refund.id,
           );
-          await c.db.tx(a, async (tx) => {
+          await c.db.tx(undefined, async (tx) => {
             await applyRefund(tx,remote,refund.id);
-          });
+          }, "billing");
         } catch {
           /* An ambiguous external refund remains reserved for reconciliation, never retried blindly. */
         }
@@ -600,11 +644,25 @@ export async function reconcilePayment(
   if (!attempt) throw missing();
   if (attempt.provider === "cashfree") {
     if (!cashfree || attempt.currency !== "INR" || !attempt.provider_order_id) return { requiresManualReconciliation: true };
-    const payments = await readCashfreeSandboxCaptures(cashfree, attempt.provider_order_id, attempt.amount_minor);
-    if (!payments.length) return { requiresManualReconciliation: true };
+    const inspection = await inspectCashfreeSandboxOrder(cashfree, attempt.provider_order_id, attempt.amount_minor);
+    if (inspection.closedWithoutCharge) return db.tx(actor,async tx => {
+      const { rows: [current] } = await tx.query(
+        "SELECT status,provider_order_id FROM studio.payment_attempts WHERE id=$1 FOR UPDATE",[id],
+      );
+      if (!current) throw missing();
+      if (current.status === "cancelled") return {reconciled:true,closedWithoutCharge:true};
+      const capture = await tx.query("SELECT 1 FROM studio.payment_captures WHERE attempt_id=$1 LIMIT 1",[id]);
+      if (capture.rowCount || !["active","unknown"].includes(current.status) || current.provider_order_id !== attempt.provider_order_id) {
+        return {requiresManualReconciliation:true};
+      }
+      await tx.query("UPDATE studio.payment_attempts SET status='cancelled',checkout_session=NULL WHERE id=$1",[id]);
+      await audit(tx,actor?.id,"payment.attempt_closed_without_charge",id,{provider:"cashfree",orderStatus:inspection.orderStatus});
+      return {reconciled:true,closedWithoutCharge:true};
+    },actor ? "" : "billing");
+    if (!inspection.captures.length) return { requiresManualReconciliation: true };
     const results = await db.tx(actor, async tx => {
       const entries = [];
-      for (const payment of payments) entries.push(await applyCapture(tx, {
+      for (const payment of inspection.captures) entries.push(await applyCapture(tx, {
         id: payment.cf_payment_id, order_id: payment.order_id, currency: "INR",
         amount: Number(attempt.amount_minor), status: "captured",
       }, "cashfree"));

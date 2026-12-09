@@ -3,7 +3,7 @@ import styles from "./blueprint.module.css";
 
 export default function PageHeader() {
   return <header className={styles.header} data-scrolled="false" data-intro="done">
-    <a className={styles.logo} href="/blueprint" aria-label="Dofida home">DOFIDA</a>
+    <a className={styles.logo} href="/" aria-label="Dofida home">DOFIDA</a>
     <nav className={styles.nav} aria-label="Main navigation">
       <HeaderLinks />
       <div className={styles.actions}>

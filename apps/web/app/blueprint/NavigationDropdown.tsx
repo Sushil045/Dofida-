@@ -4,12 +4,12 @@ import m from "./services-menu.module.css";
 import { portfolio, sectors, workTypes } from "./work-catalog";
 
 const destination = (href: string) => {
- if(href==="#services")return "/blueprint/services";
+ if(href==="#services")return "/services";
  if(href==="#contact")return "/start";
  if(href==="#about")return "/about";
- if(href==="#pricing"||href.startsWith("#price-"))return "/blueprint/services#scope-heading";
+ if(href==="#pricing"||href.startsWith("#price-"))return "/services#scope-heading";
  if(href==="#process"||href.startsWith("#step-"))return "/process";
- return href.startsWith("#")?`/blueprint${href}`:href;
+ return href.startsWith("#")?`/${href}`:href;
 };
 type Link = { title: string; href: string; description?: string };
 type Group = { title: string; links: Link[] };
@@ -22,7 +22,7 @@ const configs: Record<Exclude<Menu, "Work">, { groups: Group[]; feature: { title
   ], feature:{title:"From first thought to final detail.",text:"One clear journey for each piece of work.",href:"#process",action:"Explore the process"} },
   About: { groups: [
     {title:"Dofida",links:[{title:"Our studio",href:"#about",description:"An India-based creative agency for commerce."},{title:"Our approach",href:"#process",description:"Product-first thinking, developed together."}]},
-    {title:"Explore",links:[{title:"Our services",href:"#services"},{title:"Our work",href:"/blueprint/work"}]},
+    {title:"Explore",links:[{title:"Our services",href:"#services"},{title:"Our work",href:"/work"}]},
     {title:"Connect",links:[{title:"Start a conversation",href:"#contact"},{title:"Client portal",href:"/live"}]},
   ],feature:{title:"Based in India. Built for brands everywhere.",text:"Discover the thinking behind Dofida.",href:"#about",action:"Meet Dofida"} },
   Pricing: {groups:[
@@ -37,11 +37,11 @@ export default function NavigationDropdown({label,className,panelClassName,onNav
   const navigate=()=>{close();onNavigate();};
   useEffect(()=>{const outside=(event:Event)=>{if(event.target instanceof Node&&!root.current?.contains(event.target))close();};document.addEventListener("pointerdown",outside);document.addEventListener("focusin",outside);return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("focusin",outside);};},[]);
   const workGroups:Group[]=[
-    {title:"Sectors",links:sectors.slice(0,4).map(sector=>({title:sector.title,href:`/blueprint/work?sector=${sector.id}`,description: (() => { const count=portfolio.filter(project=>project.sector===sector.id).length; return count ? `${count} concept ${count===1?"study":"studies"}` : "Projects will appear here when available."; })()}))},
-    {title:"More sectors",links:sectors.slice(4).map(sector=>({title:sector.title,href:`/blueprint/work?sector=${sector.id}`,description:"Projects will appear here when available."}))},
-    {title:"Browse work",links:[{title:"All work",href:"/blueprint/work"},...workTypes.map(type=>({title:type.title,href:`/blueprint/work?type=${type.id}`}))]},
+    {title:"Sectors",links:sectors.slice(0,4).map(sector=>({title:sector.title,href:`/work?sector=${sector.id}`,description: (() => { const count=portfolio.filter(project=>project.sector===sector.id).length; return count ? `${count} concept ${count===1?"study":"studies"}` : "Projects will appear here when available."; })()}))},
+    {title:"More sectors",links:sectors.slice(4).map(sector=>({title:sector.title,href:`/work?sector=${sector.id}`,description:"Projects will appear here when available."}))},
+    {title:"Browse work",links:[{title:"All work",href:"/work"},...workTypes.map(type=>({title:type.title,href:`/work?type=${type.id}`}))]},
   ];
-  const data=label==="Work"?{groups:workGroups,feature:{title:"Soft form.",text:"Original skincare concept · Listing imagery and art direction.",href:"/blueprint/work?sector=beauty",action:"Explore beauty & skincare"}}:configs[label];
+  const data=label==="Work"?{groups:workGroups,feature:{title:"Soft form.",text:"Original skincare concept · Listing imagery and art direction.",href:"/work?sector=beauty",action:"Explore beauty & skincare"}}:configs[label];
   return <details name="blueprint-mega-menu" ref={root} className={className}>
     <summary>{label}<span aria-hidden="true">⌄</span></summary>
     <div className={`${panelClassName} ${m.panel}`}><div className={m.columns}>{data.groups.map(group=><div className={m.column} key={group.title}><p className={m.groupTitle}>{group.title}</p>{group.links.map(link=><a key={link.href} className={m.serviceLink} href={destination(link.href)} onClick={navigate}><span className={m.linkCopy}><strong>{link.title}</strong>{link.description&&<span>{link.description}</span>}</span><span className={m.arrow} aria-hidden="true">↗</span></a>)}</div>)}</div>

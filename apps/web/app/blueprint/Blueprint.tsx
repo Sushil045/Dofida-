@@ -3,10 +3,17 @@ import StudioFooter from "./StudioFooter";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { projects } from "../../src/data";
-import { DeliverableExplorer, ExampleDelivery, FeaturedWork } from "./HomeShowcases";
+import { DeliverableExplorer, FeaturedWork } from "./HomeShowcases";
 import styles from "./home.module.css";
 import EditorialHeader from "./EditorialHeader";
 import { rateGroups } from "./pricing/rates";
+
+// Brand names of the real projects in work/collection.json, linking to their case studies.
+const brands = [
+  ["fortune-dishwasher", "Fortune"], ["great-hornbill", "Great Hornbill"], ["temperia-hair", "Temperia"],
+  ["tru-basic", "TRU BASIC"], ["demezcla-clay-mask", "DeMezcla"], ["tezron-red-cable", "Tezron"],
+  ["zuvaydi-makhana", "Zuvaydi"], ["brahm-aura", "Brahm Aura"], ["aaurash", "Aaurash"], ["healthy-land", "Healthy Land"],
+] as const;
 
 const services = [
   { title: "Improve a product listing", description: "Product images and feature graphics that make the details clear.", href: "/services/listing-images" },
@@ -14,15 +21,43 @@ const services = [
   { title: "Visualize a product", description: "Photography and rendering for products you want customers to see up close.", href: "/services/photography-rendering" },
 ];
 
-const process = [
-  ["Brief", "Tell us what you’re launching."],
-  ["Scope", "Agree the files, timing and review rounds."],
-  ["Design and review", "Review the work and share feedback."],
-  ["Delivery", "Receive the agreed files once the project is ready for release."],
-];
-
 export default function Blueprint() {
   const [divider, setDivider] = useState(50);
+  const comparison = useRef({ current: 50, target: 50, frame: 0, timers: [] as number[] });
+  // Glide the divider toward a target instead of jumping, so pointer and button changes read as one motion.
+  function aimDivider(target: number, immediate = false) {
+    const state = comparison.current;
+    state.target = target;
+    if (immediate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      cancelAnimationFrame(state.frame);
+      state.frame = 0;
+      state.current = target;
+      setDivider(target);
+      return;
+    }
+    if (state.frame) return;
+    const step = () => {
+      const gap = state.target - state.current;
+      state.current = Math.abs(gap) < .15 ? state.target : state.current + gap * .14;
+      setDivider(Math.round(state.current * 10) / 10);
+      state.frame = state.current === state.target ? 0 : requestAnimationFrame(step);
+    };
+    state.frame = requestAnimationFrame(step);
+  }
+  function stopIntro() {
+    comparison.current.timers.forEach(clearTimeout);
+    comparison.current.timers = [];
+  }
+  useEffect(() => {
+    const state = comparison.current;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Opening reveal: start on the plain packshot, wipe across to the finished listing, then settle on the comparison.
+    state.current = 100;
+    setDivider(100);
+    state.timers = [window.setTimeout(() => aimDivider(6), 650), window.setTimeout(() => aimDivider(50), 1900)];
+    return () => { state.timers.forEach(clearTimeout); cancelAnimationFrame(state.frame); };
+  }, []);
+  const [product] = projects;
   const [serviceIndex, setServiceIndex] = useState(0);
   const selectedService = services[serviceIndex];
   const startingPrice = rateGroups[0].rates.find(([id]) => selectedService.href === `/services/${id}`)?.[2];
@@ -41,7 +76,6 @@ export default function Blueprint() {
     }
     line.dataset.entrance = "settle";
   }, []);
-  const [product] = projects;
 
   return (
     <div className={styles.page}>
@@ -55,7 +89,7 @@ export default function Blueprint() {
             <div className={styles.heroDetails}>
             <p>Listing images, product films and campaign graphics.</p>
             <div className="df:flex df:flex-wrap df:items-center df:gap-5">
-              <a className={styles.button} href="/start">Start a project <span aria-hidden="true">↗</span></a>
+              <a className={styles.button} data-magnetic href="/start">Start a project <span aria-hidden="true">↗</span></a>
               <a className={styles.textLink} href="#selected-work">View work</a>
             </div>
             </div>
@@ -65,11 +99,13 @@ export default function Blueprint() {
               onPointerMove={event => {
                 if (event.pointerType !== "mouse") return;
                 const bounds = event.currentTarget.getBoundingClientRect();
-                if (bounds.width) setDivider(Math.round(Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)) * 100));
+                if (!bounds.width) return;
+                stopIntro();
+                aimDivider(Math.round(Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)) * 100));
               }}
               style={{ "--comparison-divider": `${divider}%` } as CSSProperties}>
               <img src="/assets/hero-soft-form-before.webp"
-                alt="Plain studio packshot of the Soft Form lavender pump bottle"
+                alt="Plain studio packshot of the unbranded lavender Soft Form pump bottle"
                 width="768" height="768" fetchPriority="high" />
               <div className={styles.listingVisual} aria-hidden="true">
                 <img src="/assets/hero-soft-form-after.webp" alt="" width="768" height="768" />
@@ -81,23 +117,27 @@ export default function Blueprint() {
               <span className={styles.divider} aria-hidden="true"><span>↔</span></span>
               <input className={styles.comparisonInput} type="range" min="0" max="100" value={divider}
                 aria-label="Before and after divider" aria-valuetext={`${100 - divider}% with Dofida visible`}
-                onChange={(event) => setDivider(event.currentTarget.valueAsNumber)} />
+                onChange={(event) => { stopIntro(); aimDivider(event.currentTarget.valueAsNumber, true); }} />
             </div>
             <figcaption className={styles.studyBar}>
-              <a href={`/blueprint/work/${product.slug}`}>Soft Form · Oat + Vanilla Body Wash</a>
-              <div className={styles.switch} role="group" aria-label="Product image layers">
-                <button type="button" aria-pressed={divider === 100} onClick={() => setDivider(100)}>Without Dofida</button>
-                <button type="button" aria-pressed={divider === 50} onClick={() => setDivider(50)}>Compare both</button>
-                <button type="button" aria-pressed={divider === 0} onClick={() => setDivider(0)}>With Dofida</button>
-              </div>
+              <a href={`/work/${product.slug}`}>Studio concept · Soft Form body wash</a>
             </figcaption>
           </figure>
+        </section>
+
+        <section className={styles.brands} aria-labelledby="brands-title">
+          <h2 id="brands-title">Brands designed for</h2>
+          <div className={styles.marquee}>
+            <ul>{brands.map(([slug, name]) => <li key={slug}><a href={`/work/${slug}`}>{name}</a></li>)}</ul>
+            {/* Visual duplicate for a seamless loop; hidden from screen readers and keyboard. */}
+            <ul aria-hidden="true">{brands.map(([slug, name]) => <li key={slug}><a href={`/work/${slug}`} tabIndex={-1}>{name}</a></li>)}</ul>
+          </div>
         </section>
 
         <section id="selected-work" className={styles.section} aria-labelledby="work-title">
           <div className={styles.sectionHead}>
             <h2 id="work-title">Selected <em>work</em></h2>
-            <a className={styles.textLink} href="/blueprint/work">View all work</a>
+            <a className={styles.textLink} href="/work">View all work</a>
           </div>
           <FeaturedWork />
         </section>
@@ -105,7 +145,7 @@ export default function Blueprint() {
         <section className={styles.section} aria-labelledby="services-title">
           <div className={styles.sectionHead}>
             <h2 id="services-title">What are you <em>working on?</em></h2>
-            <a className={styles.textLink} href="/blueprint/services">All services</a>
+            <a className={styles.textLink} href="/services">All services</a>
           </div>
           <div className={styles.serviceSelector}>
             <div className={styles.serviceChoices} role="group" aria-label="Choose a project goal">
@@ -126,33 +166,11 @@ export default function Blueprint() {
           <DeliverableExplorer key={serviceIndex} initialSelection={serviceIndex === 1 ? 2 : 0} />
         </section>
 
-        <section className={styles.section} aria-labelledby="process-title">
-          <div className={styles.sectionHead}><h2 id="process-title">How projects <em>run</em></h2></div>
-          <ol className={`${styles.process} df:grid df:gap-6 df:sm:grid-cols-2 df:lg:grid-cols-4`}>
-            {process.map(([title, description]) => <li key={title}><h3>{title}</h3><p>{description}</p></li>)}
-          </ol>
-        </section>
-
-        <section className={styles.section} aria-labelledby="delivery-title">
-          <div className={styles.sectionHead}>
-            <h2 id="delivery-title">Inside an <em>example delivery</em></h2>
-          </div>
-          <ExampleDelivery />
-        </section>
-
-        <section className={styles.quote} aria-labelledby="quote-title">
-          <h2 id="quote-title">What shapes <em>your quote</em></h2>
-          <div>
-            <p>Deliverables, formats and deadline shape your quote.</p>
-            <a className={styles.textLink} href="/blueprint/pricing">Explore pricing</a>
-          </div>
-        </section>
-
         <section className={styles.closing} aria-labelledby="closing-title">
           <h2 id="closing-title">Tell us <em>what you’re launching.</em></h2>
           <div className="df:flex df:flex-wrap df:items-center df:gap-5">
-            <a className={styles.button} href="/start">Start a project <span aria-hidden="true">↗</span></a>
-            <a className={styles.textLink} href="/contact">Contact the studio</a>
+            <a className={styles.button} data-magnetic href="/start">Start a project <span aria-hidden="true">↗</span></a>
+            <a className={styles.textLink} href="/pricing">See pricing</a>
           </div>
         </section>
       </main>
@@ -161,3 +179,4 @@ export default function Blueprint() {
     </div>
   );
 }
+

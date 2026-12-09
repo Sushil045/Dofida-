@@ -1,12 +1,33 @@
 const navigationMotion = `
   (() => {
-    const home = "/blueprint";
-    const work = "/blueprint/work";
-    const sections = [home, work, home + "/services", home + "/about", home + "/pricing", "/live", "/start"];
-    const mainIds = ["home-main", "work-main", "services-main", "about-main", "pricing-main", "studio-main", "studio-main"];
+    const home = "/";
+    const work = "/work";
+    const sections = [home, work, "/services", "/about", "/pricing", "/live", "/start"];
+    const homePaths = [home];
     const svgNamespace = "http://www.w3.org/2000/svg";
     const sweepDuration = 420;
     const layerDelay = 48;
+    let nativeCaseTransition = false;
+    const pendingKey = "dofida:pending-page-sweep";
+
+    document.addEventListener("click", event => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element && event.target.closest("a[href]");
+      if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+      const target = new URL(link.href);
+      if (target.origin !== location.origin || target.pathname === location.pathname) return;
+      try {
+        sessionStorage.setItem(pendingKey, JSON.stringify({ from: location.href, to: target.pathname, at: Date.now() }));
+      } catch {}
+    });
+
+    function consumePreviousPage() {
+      try {
+        const pending = JSON.parse(sessionStorage.getItem(pendingKey) || "null");
+        sessionStorage.removeItem(pendingKey);
+        if (pending && pending.to === location.pathname && Date.now() - pending.at < 15000) return pending.from;
+      } catch {}
+    }
 
     function sweepPath(progress) {
       const eased = progress * progress * (3 - 2 * progress);
@@ -38,27 +59,33 @@ const navigationMotion = `
     }
 
     function revealPage(activation = window.navigation?.activation) {
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const clickedFrom = consumePreviousPage();
+      if (nativeCaseTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const navigationType = activation?.navigationType ??
         performance.getEntriesByType("navigation")[0]?.type;
       if (navigationType === "reload") return;
 
-      const previousUrl = activation?.from?.url || document.referrer;
+      const previousUrl = activation?.from?.url || clickedFrom || document.referrer;
       if (!previousUrl) return;
       const previous = new URL(previousUrl);
       if (previous.origin !== location.origin) return;
+      if (clickedFrom) window.dofidaInternalEntry = true;
 
-      const from = sections.indexOf(previous.pathname);
-      const to = sections.indexOf(location.pathname);
-      if (from < 0 || to < 0 || from === to) return;
-
-      const main = document.getElementById(mainIds[to]);
+      const fromPath = previous.pathname.endsWith("/") ? previous.pathname.slice(0, -1) || "/" : previous.pathname;
+      const toPath = location.pathname.endsWith("/") ? location.pathname.slice(0, -1) || "/" : location.pathname;
+      if (fromPath === toPath) return;
+      const from = sections.indexOf(fromPath);
+      const to = sections.indexOf(toPath);
+      const main = document.querySelector("main, [role=main]");
       if (!main) return;
-      const returning = from >= 5;
-      const vertical = returning || to >= 5;
+      const fromPortal = fromPath === "/start" || fromPath === "/live" || fromPath.startsWith("/live/");
+      const toPortal = toPath === "/start" || toPath === "/live" || toPath.startsWith("/live/");
+      const returning = homePaths.includes(toPath) || (fromPortal && !toPortal);
+      const vertical = returning || toPortal;
       const pathAt = returning ? returnPath : vertical ? verticalPath : sweepPath;
-      const duration = returning ? 590 : sweepDuration;
-      const delay = vertical ? 75 : layerDelay;
+      const inWorkspace = fromPortal && toPortal;
+      const duration = inWorkspace ? 190 : returning ? 590 : sweepDuration;
+      const delay = inWorkspace ? 22 : vertical ? 75 : layerDelay;
 
       const overlay = document.createElementNS(svgNamespace, "svg");
       overlay.setAttribute("viewBox", "0 0 100 100");
@@ -68,7 +95,7 @@ const navigationMotion = `
       overlay.style.top = Math.max(0, main.getBoundingClientRect().top) + "px";
       overlay.style.height = "calc(100% - " + overlay.style.top + ")";
       if (returning) overlay.style.transform = "scaleY(-1)";
-      if (!vertical && to > from) overlay.style.transform = "scaleX(-1)";
+      if (!vertical && (from < 0 || to < 0 || to > from)) overlay.style.transform = "scaleX(-1)";
 
       const layers = ["#21182b", "#b79acb", "#f4f0e8"].map(color => {
         const path = document.createElementNS(svgNamespace, "path");
@@ -117,10 +144,10 @@ const navigationMotion = `
 
       const from = new URL(activation.from.url).pathname;
       const to = new URL(activation.entry.url).pathname;
-      if (!(from === home && to.startsWith(work + "/")) &&
-          !(to === home && from.startsWith(work + "/"))) {
-        transition.skipTransition();
-      }
+      // Home uses the return sweep, while outbound case links can share artwork.
+      const sharedCase = homePaths.includes(from) && to.startsWith(work + "/");
+      if (!sharedCase) transition.skipTransition();
+      else if (event.type === "pagereveal") nativeCaseTransition = true;
     }
 
     addEventListener("pageswap", event => configureTransition(event, event.activation));
@@ -132,6 +159,6 @@ const navigationMotion = `
   })();
 `;
 
-export default function NavigationMotion() {
-  return <script dangerouslySetInnerHTML={{ __html: navigationMotion }} />;
+export default function NavigationMotion({ nonce }: { nonce?: string }) {
+  return <script nonce={nonce} dangerouslySetInnerHTML={{ __html: navigationMotion }} />;
 }

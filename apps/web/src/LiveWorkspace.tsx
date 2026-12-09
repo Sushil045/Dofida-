@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { LiveReviews, type ReviewRequest } from "./LiveReviews";
 import { PortalSections, type PortalSection } from "./PortalSections";
+import { StaffTools } from "./StaffTools";
 import portalStyles from "./portal-workspace.module.css";
 import { MeetingRequest } from "./MeetingRequest";
 import { FinalPayment } from "./FinalPayment";
-import { ProjectFiles } from "./PortalProjectPanels";
+import { ProjectFiles, ProjectMessages } from "./PortalProjectPanels";
 
 type ProjectCard = {
   id: string;
@@ -136,10 +137,12 @@ function ProjectDetail({
   refreshProject,
   request,
   isStaff,
+  canManage,
 }: {
   project: Project;
   request: Request;
   isStaff: boolean;
+  canManage: boolean;
   refreshProject: () => void;
   changeTask: (task: Task, state: string) => Promise<void>;
 }) {
@@ -150,6 +153,8 @@ function ProjectDetail({
   const linkedVersion = new URLSearchParams(window.location.search).get("version") ?? undefined;
   const latestUpdate = project.timeline.find((event) => event.kind === "client_update");
   const reviewable = project.deliverables.filter((deliverable) => deliverable.versionNumber !== null);
+  const awaitingReview = reviewable.filter(item =>
+    item.reviewState === "ready_for_review" || item.reviewState === "pending").length;
   const finalBalance = project.finalBalance && /^[A-Z]{3}$/.test(project.finalBalance.currency)
     ? new Intl.NumberFormat(undefined, { style: "currency", currency: project.finalBalance.currency })
         .format(Number(project.finalBalance.minor) / 100)
@@ -157,6 +162,7 @@ function ProjectDetail({
   const deliveryReleased = project.releaseState === "released" || project.releaseState === "acknowledged";
   const reviewVersion = reviewable.length === 1 ? reviewable[0].versionNumber : null;
   const [pending, setPending] = useState("");
+  const [messageVersion, setMessageVersion] = useState(0);
   const [taskError, setTaskError] = useState("");
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (
@@ -172,29 +178,8 @@ function ProjectDetail({
         <h2>{project.title}</h2>
         <p>{labels[project.workState]} · {project.trackingReference}</p>
       </header>
-      <PortalSections section={section} onChange={setSection}>{{
-        Overview: <>
-      <div className={portalStyles.overviewGrid}>
-        <section>
-          <h3>Project progress</h3>
-          {project.progressPercent === null ? <p>Milestone plan pending</p> : <>
-            <strong className={portalStyles.percent}>{project.progressPercent}%</strong>
-            <progress aria-label="Project progress" value={project.progressPercent} max={100} />
-          </>}
-          <h4>What’s done</h4>
-          <p>{project.milestones.filter((item) => item.state === "completed").length} milestones complete</p>
-          <h4>What’s remaining</h4>
-          <p>{project.milestones.filter((item) => item.state !== "completed").length} milestones remaining</p>
-        </section>
-        <section>
-          <h3>Project deliverables</h3>
-          <p>{reviewable.length} available to view · {project.deliverables.length - reviewable.length} pending preview</p>
-          {reviewable.length > 0 && <ul>
-            {reviewable.map((item) => <li key={item.id}>{item.title} · Version {item.versionNumber}</li>)}
-          </ul>}
-          {reviewable.length > 0 && <button type="button" className={portalStyles.flatAction} onClick={() => setSection("Review")}>Review artwork or request changes</button>}
-        </section>
-      </div>
+      {isStaff && <StaffTools projectId={project.id} request={request} onChange={refreshProject} canManage={canManage} />}
+      {section === "Overview" && (
       <section className="live-next-action" aria-labelledby="live-next-action">
         <h3 id="live-next-action">{project.nextAction === "review_work"
           ? (reviewVersion ? "Version " + reviewVersion + " is ready" : "Designs ready for review")
@@ -221,6 +206,36 @@ function ProjectDetail({
           </a>
         )}
       </section>
+      )}
+      <PortalSections section={section} onChange={setSection} cues={{
+        Review: project.nextAction === "review_work" && awaitingReview > 0 ? `${awaitingReview} to review` : undefined,
+        Payment: deliveryReleased && !finalBalance ? "Files ready" : finalBalance && project.finalBalance?.checkoutReady ? "Balance due" : undefined,
+      }}>{{
+        Overview: <>
+      <div className={portalStyles.overviewGrid}>
+        <section>
+          <h3>Project progress</h3>
+          {project.progressPercent === null ? <p>Milestone plan pending</p> : <>
+            <strong className={portalStyles.percent}>{project.progressPercent}%</strong>
+            <progress aria-label="Project progress" value={project.progressPercent} max={100} />
+          </>}
+          <h4>What’s done</h4>
+          <p>{project.milestones.filter((item) => item.state === "completed").length} milestones complete</p>
+          <h4>What’s remaining</h4>
+          <p>{project.milestones.filter((item) => item.state !== "completed").length} milestones remaining</p>
+        </section>
+        <section>
+          <h3>Project deliverables</h3>
+          <p>{reviewable.length} available to view · {project.deliverables.length - reviewable.length} pending preview</p>
+          {project.deliverables.length > 0 && <ul>
+            {project.deliverables.map((item) => <li key={item.id}>
+              <strong>{item.title}</strong> · {(item.reviewState && labels[item.reviewState]) || labels[item.workState] || "Update pending"}
+              {item.versionNumber !== null && ` · Version ${item.versionNumber}`}
+            </li>)}
+          </ul>}
+          {reviewable.length > 0 && <button type="button" className={portalStyles.flatAction} onClick={() => setSection("Review")}>Review artwork or request changes</button>}
+        </section>
+      </div>
       <dl className="live-project-states">
         <div>
           <dt>Work</dt>
@@ -384,9 +399,13 @@ function ProjectDetail({
             <p>No deliverables listed yet.</p>
           )}
         </section>,
-      "Request meeting": <MeetingRequest onRequest={async (message, key) => {
-        await request("/api/business/projects/" + project.id + "/messages", { body: message }, "POST", key);
-      }} />,
+      "Request meeting": <>
+        <MeetingRequest onRequest={async (message, key) => {
+          await request("/api/business/projects/" + project.id + "/messages", { body: message }, "POST", key);
+          setMessageVersion((value) => value + 1);
+        }} />
+        <ProjectMessages key={messageVersion} projectId={project.id} request={request} />
+      </>,
       Payment: <section id="client-delivery" className="live-delivery" aria-labelledby="live-payment-title">
           <h3 id="live-payment-title">Project payment</h3>
           {finalBalance && <p><strong>Remaining balance: {finalBalance}</strong></p>}
@@ -486,6 +505,7 @@ export function LiveWorkspace({
           void request<Project>("/api/business/projects/" + project.id + "/workspace").then(setProject).catch(() => undefined);
         }}
         isStaff={["owner", "manager", "creative"].includes(role)}
+        canManage={["owner", "manager"].includes(role)}
         changeTask={async (task, state) => {
           const updated = await request<
             Pick<Task, "id" | "state" | "revision">

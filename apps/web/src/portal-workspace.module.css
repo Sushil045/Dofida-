@@ -2,10 +2,24 @@
 .heading { margin-bottom: 1.5rem; }
 .heading h2 { font-size: clamp(2rem, 5vw, 3.75rem); line-height: 1; margin: .35rem 0 .55rem; }
 .eyebrow { font-size: .75rem; font-weight: 650; letter-spacing: .13em; text-transform: uppercase; }
-.navigation { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid #d5c6d6; }
+.navigation { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; padding: .35rem; }
 .navigation button, .choices button, .action button { cursor: pointer; min-height: 44px; padding: .5rem; }
-.navigation button { color: #4a3850; background: transparent; border: 0; border-bottom: 2px solid transparent; font-size: .875rem; }
-.navigation button[aria-current] { border-color: #532b5e; color: #392044; font-weight: 700; }
+.navigation button {
+  display: grid; align-content: center; gap: .1rem; min-width: 0;
+  color: var(--section-ink); background: var(--section-tint);
+  border: 1px solid transparent; border-radius: .65rem;
+  font-size: .875rem; line-height: 1.18;
+  --section-ink: #503477; --section-tint: #efe8f7;
+}
+.navigation button[aria-current] { background: var(--section-ink); color: white; font-weight: 700; }
+.navigation button small { font-size: .7rem; }
+.navigation button:focus-visible, .flatAction:focus-visible { outline: 2px solid #28182e; outline-offset: 2px; }
+@media (hover: hover) {
+  .navigation button:hover { border-color: currentColor; }
+}
+.projectStatus { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.projectStatus p { margin: 0; }
+.pendingArtwork { display: flex; justify-content: space-between; gap: .5rem; border-top: 1px solid #d5c6d6; padding-block: .75rem; }
 .content { min-width: 0; padding-block: 1.25rem; }
 .lead { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-bottom: 1.6rem; }
 .action { background: #efe5ef; color: #28182e; padding: clamp(1rem, 3vw, 2rem); align-content: center; border-radius: .65rem; }
@@ -22,12 +36,14 @@
 .steps li { padding: .4rem .65rem; border: 1px solid #d7c8d8; border-radius: .3rem; font-size: .875rem; }
 .steps li[aria-current] { border-color: #532b5e; font-weight: 700; }
 @media (min-width: 760px) {
-  .navigation { display: flex; gap: 1.25rem; }
+  .navigation { display: flex; gap: .65rem; padding-inline: 0; }
+  .navigation button { padding-inline: 1rem; }
   .lead { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 759px) {
-  .navigation { position: fixed; z-index: 20; inset: auto 0 0; background: #fffaf6; border-top: 1px solid #d5c6d6; padding-bottom: env(safe-area-inset-bottom); }
-  .content { padding-bottom: calc(3.75rem + env(safe-area-inset-bottom)); }
+  .navigation { position: fixed; z-index: 20; inset: auto 0 0; background: #fffaf6; border-top: 1px solid #d5c6d6; padding-bottom: max(.35rem, env(safe-area-inset-bottom)); }
+  .navigation button { min-height: 52px; padding-inline: .15rem; font-size: clamp(.66rem, 3.3vw, .875rem); }
+  .content { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
 }
 .artworkZoom { display: block; width: 100%; max-height: 65vh; overflow: auto; padding: 0; border: 0; background: #e9dfe9; text-align: left; cursor: zoom-in; }
 .artworkZoom img { display: block; width: 100%; max-height: 60vh; object-fit: contain; }
@@ -40,7 +56,7 @@
 .overviewGrid h3, .overviewGrid h4 { margin: 0 0 .45rem; }
 .overviewGrid h4 { margin-top: 1.1rem; }
 .overviewGrid progress { display: block; width: min(100%, 14rem); accent-color: #532b5e; }
-.percent { display: block; margin: .25rem 0 .55rem; font-size: clamp(2.5rem, 6vw, 4.5rem); line-height: 1; }
+.percent { display: block; margin: .25rem 0 .55rem; font-size: clamp(1.5rem, 3vw, 2.25rem); line-height: 1; }
 .projectImages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-block: 1rem; }
 .projectImages button { display: grid; gap: .5rem; border: 0; padding: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .projectImages img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
@@ -72,3 +88,12 @@
 .deliveryInfo > :is(a, button) { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border: 1px solid #c9b6cb; border-radius: .35rem; color: #41204c; background: #f5ebf3; font: inherit; text-decoration: none; cursor: pointer; }
 .deliveryInfo > :is(a, button):is(:hover, :focus-visible) { background: #41204c; color: #fffaf7; }
 .deliveryInfo > button:disabled { opacity: .6; cursor: default; }
+.markHint { margin: .25rem 0 .5rem; color: #6c5a78; font-size: .88rem; }
+.markable { border-radius: .75rem; overflow: hidden; box-shadow: 0 0 0 1px #e6dbe6; }
+.markable:focus-visible { outline: 2px solid #503477; outline-offset: 3px; }
+.pin { box-shadow: 0 4px 12px #2a163566; animation: pin-drop 220ms cubic-bezier(.2, .9, .3, 1.3); }
+.pin[data-pending] { background: #7c4dbb; outline: 3px solid #7c4dbb55; }
+@keyframes pin-drop { from { transform: translate(-50%, -80%) scale(.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pin { animation: none; } }
+.markable, .artworkZoom { max-width: min(100%, 56rem); }
+.modelPreview { display: grid; gap: .5rem; } .modelPreview canvas { display: block; width: 100%; height: auto; border-radius: .75rem; background: #f3ecf6; }

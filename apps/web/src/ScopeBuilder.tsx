@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { InquiryForm } from "./InquiryForm";
 import { ScopeServicePicker } from "./ScopeServicePicker";
+import { rates } from "../app/blueprint/pricing/rates";
 import { calculateScope, maxScopeLines, type DisplayCurrency, type ScopeInput, type ScopeLine } from "./catalog-scope";
-import { catalog, catalogServices, deliveryFormats, getCatalogService, listingBundles, proposalFormat, standardPackageGroups, standardPackages, type CatalogService } from "./service-catalog";
+import { catalog, studioAreas, catalogServices, deliveryFormats, getCatalogService, listingBundles, proposalFormat, standardPackageGroups, standardPackages, type CatalogService } from "./service-catalog";
 
 const storageKey = "dofida:scope-draft:v1";
 const initial: ScopeInput = { mode: "custom", currency: "USD", lines: [] };
@@ -66,6 +67,12 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
 
   function change(next: ScopeInput) {
     setDraft(next);
+    try {
+      calculateScope(next);
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      // Retain the last valid draft while a field is incomplete.
+    }
     setReview(null);
     setError("");
     setNotice("");
@@ -214,6 +221,7 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
           {group.length ? [...new Set(group.map(({ line }) => line.serviceId))].map(serviceId => (
             <div key={serviceId}>
               <strong>{getCatalogService(serviceId)?.title}</strong>
+              {!offer && rates.has(serviceId) && <small> · From {rates.get(serviceId)!.price} USD</small>}
               <ul>{group.filter(({ line }) => line.serviceId === serviceId).map(({ line, index }) =>
                 <li key={index}>{line.quantity} × {line.output}{review && ` · ${line.format}`}{index < included.length ? " · Included" : offer ? " · Extra to quote" : ""}</li>)}</ul>
             </div>
@@ -225,26 +233,37 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
     <>
       <h1 id="scope-title">Start a project.</h1>
       <p>Choose what you need and review your project brief.</p>
-      <p><a className="quiet-link" href="/blueprint/pricing">Compare packages and prices</a></p>
+      <p><a className="quiet-link" href="/pricing">Compare packages and prices</a></p>
     </>
   );
   return (
     <section className="section frame catalog-scope" aria-labelledby="scope-title">
       {editorial ? <header>{introduction}</header> : introduction}
-      {editorial && !inquiryAvailable && <p className="scope-availability">You can review and download your brief here. Online enquiries are currently unavailable.</p>}
-      {editorial && !review && <nav className="scope-steps" aria-label="Brief sections">
-        <a href="#scope-choose">Services</a>
-        {showProducts && <a href="#scope-products">Products</a>}
-        {units > 0 && <a href="#scope-edit">Deliverables</a>}
-        {units > 0 && <a href="#draft-heading">Summary</a>}
-      </nav>}
+      {editorial && !inquiryAvailable && <p className="scope-availability">Your brief saves in this browser as you go. Download it at the end to send it to us.</p>}
+      {editorial && !review && <nav className="scope-progress" aria-label="Brief progress"><ol>
+        {([
+          ["#scope-choose", "Services", true, units > 0],
+          ...(showProducts ? [["#scope-products", "Products", true, products.length > 0 && products.every(product => product.name.trim())] as const] : []),
+          ["#scope-edit", "Deliverables", units > 0, false],
+          ["#draft-heading", "Summary", units > 0, false],
+        ] as const).map(([href, label, open, done], index) =>
+          <li key={href} data-done={done || undefined}>
+            {open ? <a href={href}><span aria-hidden="true">{done ? "✓" : index + 1}</span>{label}{done && <span className="visually-hidden"> (done)</span>}</a>
+              : <span aria-disabled="true"><span aria-hidden="true">{index + 1}</span>{label}</span>}
+          </li>)}
+      </ol></nav>}
       <form hidden={editorial && !!review} onSubmit={saveScope} className={editorial ? "scope-editorial-form" : undefined}>
         <fieldset disabled={busy}>
           <legend>Project scope</legend>
           {editorial && <section className="scope-block" aria-labelledby="scope-choose">
             <h2 id="scope-choose" ref={editTitle} tabIndex={-1}>What do you need?</h2>
-            {units > 0 && <button type="button" className="button" aria-expanded={showServices}
-              onClick={() => setShowServices(value => !value)}>{showServices ? "Hide services" : "Browse more services"}</button>}
+            {units > 0 && <div className="scope-steps">
+              <button type="button" className="button" aria-expanded={showServices}
+                onClick={() => setShowServices(value => !value)}>{showServices ? "Hide services" : "Add another service"}</button>
+              <a className="button" href={showProducts ? "#scope-products" : "#scope-edit"} data-tone="graphics">
+                {showProducts ? "Continue to product details" : "Configure deliverables"}
+              </a>
+            </div>}
             {(!units || showServices) && <ScopeServicePicker onAdd={addService}
               disabled={service => totalLines.length >= maxScopeLines || !availableLine(service)} />}
           </section>}
@@ -253,7 +272,7 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
             <label><input type="radio" name="scope-mode" checked={draft.mode === "standard"} onChange={() => chooseMode("standard")} /> Standard package</label>
           </div>
           {editorial && showProducts && <section className="scope-block" aria-labelledby="scope-products">
-            <h2 id="scope-products">Which products is this for?</h2>
+            <h2 id="scope-products" tabIndex={-1}>Which products is this for?</h2>
             <p>Add the items you want us to work on. This is optional.</p>
             {products.map((product, index) => <fieldset key={product.id} className="scope-product">
               <legend>Product {index + 1}</legend>
@@ -319,12 +338,15 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
                         {service.outputs.map(output => <option key={output}>{output}</option>)}
                       </select>
                     </label>
-                    <label className="catalog-field">
+                    <details open={line.format !== proposalFormat || undefined}>
+                      <summary>More options</summary>
+                      <label className="catalog-field">
                       Delivery format
                       <select value={line.format} onChange={event => editLine(index, { ...line, format: event.target.value })}>
                         {deliveryFormats(service.id, line.output).map(format => <option key={format}>{format}</option>)}
                       </select>
-                    </label>
+                      </label>
+                    </details>
                     <label className="catalog-field">
                       Quantity
                       <input type="number" min="1" max="100" step="1" required value={line.quantity || ""}
@@ -349,7 +371,7 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
                 {draft.mode === "standard" ? "Additional service" : totalLines.length ? "Choose another service" : "What are you making?"}
                 <select value={serviceToAdd} onChange={event => setServiceToAdd(event.target.value)}>
                   <option value="">Select a service</option>
-                  {catalog.map((group) => {
+                  {studioAreas.map((group) => {
                     const options = serviceChoices.filter((service) => group.services.some((item) => item.id === service.id));
                     return options.length > 0 && <optgroup key={group.id} label={group.title}>
                       {options.map((service) => <option key={service.id} value={service.id}>{service.title}</option>)}
@@ -393,7 +415,7 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
         </fieldset>
         {editorial && <aside className="scope-draft-summary" aria-labelledby="draft-heading">
           <h2 id="draft-heading" tabIndex={-1}>Brief summary</h2>
-          <p>{offer?.title ?? "Custom scope"} · {services.size} {services.size === 1 ? "service" : "services"} · {units} {units === 1 ? "deliverable" : "deliverables"}</p>
+          <p>{offer?.title ?? "Your selection"} ·{services.size} {services.size === 1 ? "service" : "services"} · {units} {units === 1 ? "deliverable" : "deliverables"}</p>
           {summary(totalLines)}
           {draft.deadline && <p>Preferred deadline · <time dateTime={draft.deadline}>{draft.deadline}</time></p>}
           {bundle && <p>{bundle.price} USD · Extras quoted separately.</p>}
@@ -407,7 +429,7 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
       {review && (
         <section className="scope-review" aria-labelledby="review-title">
           <h2 id="review-title" ref={reviewTitle} tabIndex={-1}>Your scope</h2>
-          <p>{review.totalUnits} {review.totalUnits === 1 ? "deliverable" : "deliverables"} · {bundle ? `${bundle.price} USD · Extras quoted separately` : "Pricing on request"}</p>
+          <p>{review.totalUnits} {review.totalUnits === 1 ? "deliverable" : "deliverables"} · {bundle ? `${bundle.price} USD · Extras quoted separately` : "Starting prices shown below. Final price confirmed in your proposal"}</p>
           {review.deadline && <p>Preferred deadline: <time dateTime={review.deadline}>{review.deadline}</time></p>}
           {summary(review.lines)}
           <div className="scope-review-actions">
@@ -418,8 +440,8 @@ export function ScopeBuilder({ editorial = false, inquiryAvailable = false }: { 
             <button className="button primary" type="button" onClick={download}>Download project brief</button>
           </div>
           {editorial && notice && <p role="status">{notice}</p>}
-          {inquiryAvailable && briefText().length <= 3000 ? <InquiryForm brief={briefText()} /> : (
-            <p>{inquiryAvailable ? "This brief is too long to send here." : "Online enquiries are currently unavailable."} <a className="quiet-link" href="/contact">Contact the studio</a></p>
+          {inquiryAvailable ? <InquiryForm brief={briefText()} /> : (
+            <p>Online enquiries are currently unavailable. <a className="quiet-link" href="/contact">Contact the studio</a></p>
           )}
         </section>
       )}

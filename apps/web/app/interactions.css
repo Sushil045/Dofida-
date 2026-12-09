@@ -1,0 +1,45 @@
+/* Paired with Interactions.tsx: it writes --mx/--my, --rx/--ry and --sx/--sy while the cursor is over an element. */
+
+[data-magnetic] {
+  translate: var(--mx, 0) var(--my, 0);
+  transition: translate 450ms cubic-bezier(.16, 1, .3, 1), scale 120ms ease-out;
+}
+[data-magnetic][data-pointer-inside] { transition: translate 120ms ease-out, scale 120ms ease-out; }
+[data-magnetic]:active { scale: .97; }
+
+[data-tilt] {
+  position: relative;
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 600ms cubic-bezier(.16, 1, .3, 1);
+}
+[data-tilt][data-pointer-inside] { transition: transform 140ms ease-out; }
+[data-tilt]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(circle at var(--sx, 50%) var(--sy, 50%), rgb(255 255 255 / .22), transparent 55%);
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+}
+[data-tilt][data-pointer-inside]::after { opacity: 1; }
+
+[data-spotlight] { position: relative; isolation: isolate; }
+[data-spotlight]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(420px circle at var(--sx, 50%) var(--sy, 50%), rgb(201 176 255 / .22), transparent 65%);
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+}
+[data-spotlight][data-pointer-inside]::before { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-magnetic], [data-tilt] { translate: none; transform: none; }
+}

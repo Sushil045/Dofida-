@@ -1,6 +1,6 @@
 .page { background: #fcf9fd; font-family: "Dofida Inter", Arial, sans-serif; }
 .main { padding: 65px var(--gutter) 80px; }
-.page h1, .page h2 { font-family: Georgia, serif; font-weight: 400; letter-spacing: -.045em; }
+.page h1, .page h2 { font-family: "Dofida Serif", Georgia, serif; font-weight: 400; letter-spacing: -.04em; }
 .page h1 { font-size: clamp(48px, 6.4vw, 94px); line-height: 1.04; margin: 0 0 28px; max-width: 1000px; }
 .lead { font-size: 17px; line-height: 1.75; max-width: 660px; color: #74647b; }
 .story { margin: 60px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 55px; align-items: center; }

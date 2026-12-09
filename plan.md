@@ -4,6 +4,23 @@ Last updated: 2026-11-06 (Asia/Calcutta)
 
 ## Active roadmap summary
 
+- 2026-12-08 overall acceptance is 59/87 (67.8%), previously 58/87 (66.7%). F14-03 and F20-03 passed locally with disposable PostgreSQL and synthetic Razorpay events or responses. The earlier 57/88 (64.8%) counted F06-03, a check for the reusable cross-project brand library the user did not select. The current count excludes F06-03 as documented in [architecture](docs/backend/architecture.md) and [the scope decision](docs/history/plan-2026-10-30.md). The external planning copy still shows the historical count.
+- [x] F14-03 Refund/dispute overlap cannot reverse one allocation twice. Signed Razorpay dispute events hold affected funds without posting a second refund. Duplicate and stale events, a dispute before capture, and delivery hold and resume passed locally. Lost and closed disputes remain held for reconciliation. See [F14 evidence](docs/backend/f14-handoff.md).
+- [x] F20-03 Refund review and role changes retain evidence and revoke affected access promptly. Independent refund review, audit reasons, immediate loss of access after revocation and one provider call under concurrent retries passed locally. Staff portal UI and hosted deployment are separate work. See [F20 evidence](docs/backend/f19-f22-handoff.md).
+- Local evidence added for F11-03, F10-01/02, F15-03, F16-03, F17-03, the export portion of F08-01 and the local mail portions of F18-01 and F19-01. These steps remain open in full. No hosting target or independently managed recovery store is configured in this checkout. See the latest Quick resume entry in `progress.md` for the next local check and verification results.
+
+- 2026-11-26 approved combined customer journey and interaction improvements. Execute [master prompt](docs/dofida-customer-journey-and-motion-master-prompt.md) in order.
+
+- 2026-11-26 Better Auth selected for the Dofida portal authentication migration. First verify the provider in isolation, then connect it to the existing project identity and entitlement model. Production cutover requires tracking sign-in, recovery, staff MFA, session revocation and protected delivery parity.
+
+- 2026-11-26 compact header menu uses direct page links. Desktop section dropdowns remain available.
+
+- 2026-11-26 route motion scope expanded to same-origin page navigation across the site, including return to Home. Retain the initial pixel opening and reduced-motion behavior.
+
+- 2026-11-26 portal review changes approved. Execute the [client portal master prompt](docs/dofida-client-portal-master-prompt.md) in order and verify the example journey.
+
+- 2026-11-26 Start page visual refinement approved. Color the brief links and service categories, with selected, hover, keyboard and reduced-motion states.
+
 - 2026-11-26 Start page review changes approved. Apply [Start a Project master prompts](docs/dofida-start-project-master-prompts.md) in order. Add service discovery, product context and clearer review. Keep existing pricing entry points and draft compatibility.
 
 - 2026-11-26 execution authorized in master prompt order, with Git updates. Start with pricing and brief intake, then homepage and public navigation, then client portal and release verification. See the customer experience review and master prompt PDF.
@@ -52,7 +69,7 @@ Last updated: 2026-11-06 (Asia/Calcutta)
 
 - **Pricing page:** The Blueprint pricing page now uses a side-by-side comparison hierarchy inspired by Linear. It keeps Dofida’s cream and plum, shows the existing catalog scopes, opens preselected briefs and explains quote, deposit and balance. Actual prices remain deferred. Browser verified the four actions, keyboard comparison and 390/768/1440 layouts. See apps/web/app/blueprint/pricing.
 
-- **Backend status:** Overall 64.8% (57/88), previously 63.6% (56/88). F16-02 verified locally with synthetic provider and storage responses and exact customer download bytes. F12–F27 has 28/48 verified. Remaining backend and launch scope totals 28 checks, including F28. Next: signed-in provider sandbox journey and independent recovery proof on staging.
+- **Backend status:** F14-03, F16-02 and F20-03 verified locally. F12–F27 has 30/48 verified. Next local implementation is F15-03 terminal fallback and eligible PayPal routing. Signed-in provider sandbox delivery and independent recovery proof require staging and independent storage.
 
 - **Concise UI refinement:** User requested less copy and clearer buttons across the reference-led frontend. Seven primary pages refined; commercial terms and prices remain deferred. No acceptance count change.
 
@@ -64,15 +81,15 @@ Last updated: 2026-11-06 (Asia/Calcutta)
 
 - **F23–F25 local acceptance:** F23-01/03, F24-01/02/03 and F25-03 verified within the implemented local scope. Lazy viewer, broader reporting, field/INP, accessibility, and regional load measurements remain open. See docs/backend/f23-f25-handoff.md.
 
-- **F19–F22 partial local acceptance:** F20-01/02, F21-02/03 and F22-01/02 verified within documented local scope. PostgreSQL worker lanes and activity recovery passed focused checks. Redis/WebSockets, finance dual review, recurring mandates and real model validation remain open. See docs/backend/f19-f22-handoff.md.
+- **F19–F22 partial local acceptance:** F20-01/02/03, F21-02/03 and F22-01/02 verified within documented local scope. PostgreSQL worker lanes and activity recovery passed focused checks. Redis/WebSockets, recurring mandates and real model validation remain open. See docs/backend/f19-f22-handoff.md.
 
 - **F16/F17/F18 partial local acceptance:** F16-01/02, F17-01/02 and F18-02/03 verified locally. F16 final payment now unlocks the prepared package locally. Provider staging, recovery proof and managed-storage timing remain open. F17 signed-in rendering and F18 provider suppression/event coverage remain open. See docs/backend/f16-f18-handoff.md.
 
 - **F10 private media:** F10-03 verified in the local backend. F10-01 and F10-02 require managed storage and scanner/converter evidence. Managed upload admission uses the currently supported 100 MiB scanner limit. Files above that limit require a dedicated verified ingest path. S3 writes and GETs verify immutable versions and legacy preview rows are read only after their recorded checksum matches.
 
-- **F15 partial local acceptance:** Cashfree sandbox checkout, signed captures and staff reconciliation verified with mocked provider responses. F15-01/02 verified locally for implemented paths; F15-03 remains open, including eligible international PayPal and terminal fallback. See docs/backend/f15-handoff.md.
+- **F15 partial local acceptance:** Cashfree sandbox checkout, signed captures and staff reconciliation verified with simulated providers. F15-01/02 verified for implemented paths. F15-03 also passed local domestic PayPal rejection, uncertain-charge reconciliation and verified terminal Cashfree-to-Razorpay fallback. Eligible international PayPal remains open. See docs/backend/f15-handoff.md.
 
-- **F14 partial local acceptance:** F14-01 and F14-02 verified through the staged payment schedule and per-capture settlement facts. F14-03 refund/dispute reversals remain open. Details in docs/backend/f14-handoff.md. Official invoice policy and hosted work remain separately gated.
+- **F14 local acceptance:** F14-01 through F14-03 verified through the staged payment schedule, per-capture settlement facts, and a funding hold for concurrent signed dispute and refund events. Details in docs/backend/f14-handoff.md. Official invoice policy and hosted work remain separately gated.
 
 - **F13 accepted locally:** Three quote acceptance checks verified. Migration 019 records immutable commercial evidence. Disposable tests confirm conflict handling, duplicate suppression and additive change orders. Overall 34/88. See docs/backend/f13-handoff.md. Next: F14 when selected.
 

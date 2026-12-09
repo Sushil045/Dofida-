@@ -45,7 +45,9 @@ export class ClamScanner implements Scanner{
 function childEnv(temp:string){return {PATH:process.env.PATH,SystemRoot:process.env.SystemRoot,TEMP:temp,TMP:temp};}
 export async function projectTransaction<T>(db:Database,pid:string,fn:(tx:Tx)=>Promise<T>){return db.tx(undefined,async tx=>{await tx.query("SELECT set_config('studio.project_id',$1,true)",[pid]);return fn(tx);},'media_job');}
 async function checksum(file:string){const hash=createHash('sha256');for await(const chunk of createReadStream(file))hash.update(chunk);return hash.digest('hex');}
-export async function processAsset(db:Database,storage:Storage,scanner:Scanner,config:RuntimeConfig,job:{projectId:string;assetId:string}){
+type Run=(command:string,args:string[],options:ExecFileOptions)=>Promise<{stdout:string|Buffer}>;
+// run is injectable so tests can simulate hung or failing converters (F10-02).
+export async function processAsset(db:Database,storage:Storage,scanner:Scanner,config:RuntimeConfig,job:{projectId:string;assetId:string},run:Run=execute){
   const asset=await projectTransaction(db,job.projectId,async tx=>{
     const row=(await tx.query('SELECT * FROM studio.assets WHERE id=$1 AND project_id=$2 FOR UPDATE',[job.assetId,job.projectId])).rows[0];ensure(row,404,'NOT_FOUND','Asset not found');
     if(['clean','rejected'].includes(row.state))return row;
@@ -67,10 +69,11 @@ export async function processAsset(db:Database,storage:Storage,scanner:Scanner,c
     const metadata:Record<string,unknown>={};let preview:string|undefined,previewMime='image/jpeg';
     if(asset.kind==='image'){
       ensure(Number(asset.size_bytes)<=52428800,422,'IMAGE_TOO_LARGE','Images support up to 50 MiB');
-      const info=await sharp(input,{limitInputPixels:40000000,failOn:'error'}).metadata();
+      const unsafe=()=>{throw new AppError(422,'UNSAFE_IMAGE','The image could not be decoded within safe limits');};
+      const info=await sharp(input,{limitInputPixels:40000000,failOn:'error'}).metadata().catch(unsafe);
       ensure(info.width&&info.height&&!info.pages,422,'UNSUPPORTED_IMAGE','Use a non-animated supported image');
       metadata.width=info.width;metadata.height=info.height;preview=path.join(temp,'preview.jpg');
-      await sharp(input,{limitInputPixels:40000000,failOn:'error'}).rotate().resize({width:1600,height:1600,fit:'inside',withoutEnlargement:true}).flatten({background:'#ffffff'}).jpeg({quality:85,progressive:true}).toFile(preview);
+      await sharp(input,{limitInputPixels:40000000,failOn:'error'}).rotate().resize({width:1600,height:1600,fit:'inside',withoutEnlargement:true}).flatten({background:'#ffffff'}).jpeg({quality:85,progressive:true}).toFile(preview).catch(unsafe);
     }else if(asset.kind==='model'){
       ensure(asset.mime==='model/gltf-binary',422,'MEDIA_TYPE_MISMATCH','Use a binary glTF model');
       const model=sanitizeModelPreview(await readFile(input));
@@ -80,11 +83,11 @@ export async function processAsset(db:Database,storage:Storage,scanner:Scanner,c
     }else if(asset.kind==='video'){
       ensure(config.ffmpegCommand&&config.ffprobeCommand,503,'VIDEO_PROCESSOR_NOT_CONFIGURED','Video processing is not configured');
       const options={timeout:120000,maxBuffer:1048576,windowsHide:true,env:childEnv(temp)};
-      const probe=await execute(config.ffprobeCommand,['-v','error','-protocol_whitelist','file,pipe','-show_format','-show_streams','-of','json',input],options);
-      const info=JSON.parse(probe.stdout),stream=info.streams?.find((s:any)=>s.codec_type==='video'),duration=Number(info.format?.duration);
+      const probe=await run(config.ffprobeCommand,['-v','error','-protocol_whitelist','file,pipe','-show_format','-show_streams','-of','json',input],options);
+      const info=JSON.parse(String(probe.stdout)),stream=info.streams?.find((s:any)=>s.codec_type==='video'),duration=Number(info.format?.duration);
       ensure(stream&&duration>0&&duration<=600&&stream.width<=7680&&stream.height<=4320,422,'VIDEO_LIMIT','Videos support up to 10 minutes and 8K input');
       Object.assign(metadata,{width:stream.width,height:stream.height,durationMs:Math.round(duration*1000)});preview=path.join(temp,'preview.mp4');previewMime='video/mp4';
-      await execute(config.ffmpegCommand,['-nostdin','-v','error','-threads','2','-protocol_whitelist','file,pipe','-i',input,'-map_metadata','-1','-map','0:v:0','-map','0:a?','-vf','scale=w=1280:h=720:force_original_aspect_ratio=decrease','-c:v','libx264','-preset','veryfast','-crf','25','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','-fs','268435456','-t','600','-y',preview],options);
+      await run(config.ffmpegCommand,['-nostdin','-v','error','-threads','2','-protocol_whitelist','file,pipe','-i',input,'-map_metadata','-1','-map','0:v:0','-map','0:a?','-vf','scale=w=1280:h=720:force_original_aspect_ratio=decrease','-c:v','libx264','-preset','veryfast','-crf','25','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','-fs','268435456','-t','600','-y',preview],options);
     }
     const cleanKey='clean/'+asset.project_id+'/'+asset.id;
     const stored=await storage.putFile(cleanKey,input,download.size,asset.mime,download.checksum);metadata.cleanVersion=stored.version;

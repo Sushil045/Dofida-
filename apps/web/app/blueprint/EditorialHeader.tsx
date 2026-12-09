@@ -5,19 +5,19 @@ import { usePathname } from "next/navigation";
 import styles from "./home.module.css";
 
 const links = [
-  { label: "Work", href: "/blueprint/work", groups: [
+  { label: "Work", href: "/work", groups: [
     ["Featured project", "#featured"], ["Listing images & infographics", "#listing"],
     ["A+ Content", "#aplus"], ["Campaigns & brand design", "#campaign"],
   ] },
-  { label: "Services", href: "/blueprint/services", groups: [
+  { label: "Services", href: "/services", groups: [
     ["Product visuals", "#service-graphics"], ["Motion & video", "#service-motion"],
     ["Listings & catalogs", "#service-listings"], ["Stores & websites", "#service-stores"],
     ["Marketing & growth", "#service-growth"], ["Commerce operations", "#service-operations"],
   ] },
-  { label: "About", href: "/blueprint/about", groups: [
+  { label: "About", href: "/about", groups: [
     ["Our approach", "#approach-title"], ["From brief to delivery", "#collaboration-title"],
   ] },
-  { label: "Pricing", href: "/blueprint/pricing", groups: [
+  { label: "Pricing", href: "/pricing", groups: [
     ["Product visuals", "#pricing-visuals"], ["Motion & video", "#pricing-motion"],
     ["Listings & catalogs", "#pricing-listings"], ["Stores & websites", "#pricing-stores"],
     ["Marketing & growth", "#pricing-growth"], ["Commerce operations", "#pricing-operations"],
@@ -60,13 +60,16 @@ export default function EditorialHeader() {
           menuButton.current?.focus();
         }
       }}>
-        <a className={styles.logo} href="/blueprint" aria-label="Dofida home">Dofida.</a>
+        <a className={styles.logo} href="/" aria-label="Dofida home">Dofida.</a>
         <button ref={menuButton} type="button" className={styles.menuToggle} aria-expanded={menuOpen}
           aria-controls="home-nav" onClick={() => menuOpen ? close() : setMenuOpen(true)}>
           {menuOpen ? "Close" : "Menu"}<span className={styles.menuIcon} aria-hidden="true" />
         </button>
         <nav id="home-nav" aria-label="Main navigation" className={styles.nav} data-open={menuOpen}>
           <div className={styles.navLinks}>
+            <div className={styles.navDisclosure}><div className={styles.navPair}>
+              <a href="/" aria-current={pathname === "/" ? "page" : undefined} onClick={close}>Home</a>
+            </div></div>
             {links.map(({ label, href, groups }) => {
               const id = label.toLowerCase();
               const expanded = active === id;
@@ -74,20 +77,14 @@ export default function EditorialHeader() {
               return <div key={id} className={styles.navDisclosure}>
                 <div className={styles.navPair}>
                   <a id={"nav-label-" + id} href={href} aria-current={current ? "page" : undefined}
-                    aria-expanded={expanded} aria-controls={"nav-panel-" + id}
+                    aria-expanded={menuOpen ? undefined : expanded} aria-controls={menuOpen ? undefined : "nav-panel-" + id}
                     onPointerEnter={(event) => { if (event.pointerType === "mouse" && !menuOpen) setActive(id); }}
                     onKeyDown={(event) => {
-                      if (event.key === "ArrowDown") {
+                      if (event.key === "ArrowDown" && !menuOpen) {
                         event.preventDefault();
                         setActive(id);
                       }
                     }} onClick={close}>{label}</a>
-                  <button id={"nav-trigger-" + id} type="button" className={styles.navTrigger}
-                    aria-label={(expanded ? "Hide " : "Show ") + label + " sections"}
-                    aria-expanded={expanded} aria-controls={"nav-panel-" + id}
-                    onClick={() => setActive(expanded ? undefined : id)}>
-                    {expanded ? "Hide sections" : "Show sections"}
-                  </button>
                 </div>
                 <div id={"nav-panel-" + id} hidden={!expanded} className={styles.navPanel}>
                   <div className={styles.navDestinations}>{groups.map(([title, hash]) => (
@@ -106,7 +103,7 @@ export default function EditorialHeader() {
               </svg>
               Client portal
             </a>
-            <a className={styles.button} href="/start" aria-current={pathname === "/start" ? "page" : undefined} onClick={close}>Start a project</a>
+            <a className={styles.button} data-magnetic href="/start" aria-current={pathname === "/start" ? "page" : undefined} onClick={close}>Start a project</a>
           </div>
         </nav>
       </header>

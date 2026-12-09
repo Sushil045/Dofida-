@@ -35,14 +35,14 @@ export default function ServicesDropdown({ className, panelClassName, onNavigate
       <div className={m.columns}>
         {groups.map(group => <div className={m.column} key={group.title}>
           <p className={m.groupTitle}>{group.title}</p>
-          {group.links.map(link => <a className={m.serviceLink} key={link.id} href={`/blueprint/services#service-${link.id}`} onClick={navigate}>
+          {group.links.map(link => <a className={m.serviceLink} key={link.id} href={`/services#service-${link.id}`} onClick={navigate}>
             <span className={m.linkCopy}><strong>{link.title}</strong><span>{link.description}</span></span><span className={m.arrow} aria-hidden="true">↗</span>
           </a>)}
         </div>)}
         <div className={m.column}>
           <p className={m.groupTitle}>Explore</p>
-          <a className={m.exploreLink} href="/blueprint/services" onClick={navigate}>All services <span aria-hidden="true">→</span></a>
-          <a className={m.exploreLink} href="/blueprint/work" onClick={navigate}>Selected work <span aria-hidden="true">→</span></a>
+          <a className={m.exploreLink} href="/services" onClick={navigate}>All services <span aria-hidden="true">→</span></a>
+          <a className={m.exploreLink} href="/work" onClick={navigate}>Selected work <span aria-hidden="true">→</span></a>
           <a className={m.exploreLink} href="/process" onClick={navigate}>How we work <span aria-hidden="true">→</span></a>
         </div>
       </div>
@@ -51,7 +51,7 @@ export default function ServicesDropdown({ className, panelClassName, onNavigate
         <div className={m.featureArt} aria-hidden="true"><span>FORM.</span><span>FRAME.</span><span>MOTION.</span></div>
         <h2>Make every product worth a closer look.</h2>
         <p>A starting point for your next product story.</p>
-        <a className={m.featureLink} href="/blueprint/services#service-graphics" onClick={navigate}>Explore product visuals <span aria-hidden="true">↗</span></a>
+        <a className={m.featureLink} href="/services#service-graphics" onClick={navigate}>Explore product visuals <span aria-hidden="true">↗</span></a>
       </aside>
     </div>
   </details>;

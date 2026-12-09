@@ -23,6 +23,34 @@ function privateText(value: string | undefined) {
     .trim() || null;
 }
 
+type DraftInput = z.infer<typeof draftInput>;
+export type DraftSuggestion = { goal?: string | null; audience?: string | null; style?: string | null; deliverables?: string[] };
+// Claim-like tokens: numbers, percentages, rankings and absolute or regulated wording.
+const claimPattern = /\b\d[\d,.]*\s*%?|#\s*1\b|\b(?:best|guarantee[ds]?|clinically|certified|proven|award[- ]winning|no\.?\s*1|cures?|fda|organic|dermatologist)\b/gi;
+
+// F22: model output is untrusted. Keep only what the client supplied; turn unsupported claims into questions.
+export function groundDraft(input: DraftInput, suggestion: DraftSuggestion) {
+  const source = [input.goal, input.audience, input.style].filter(Boolean).join(" ").toLowerCase();
+  const unverified = new Set<string>();
+  const ground = (value: string | null | undefined, clientValue: string | undefined) => {
+    if (!clientValue?.trim()) return null; // never invent a field the client left empty
+    const text = privateText(value?.slice(0, 400)) ?? privateText(clientValue);
+    return text?.replace(claimPattern, (claim) => {
+      if (source.includes(claim.toLowerCase().trim())) return claim;
+      unverified.add(claim.trim());
+      return "[claim needs confirmation]";
+    }).replace(/\s+/g, " ").trim() || null;
+  };
+  const chosen = new Set(input.deliverables);
+  const draft = {
+    goal: ground(suggestion.goal, input.goal),
+    audience: ground(suggestion.audience, input.audience),
+    style: ground(suggestion.style, input.style),
+    deliverables: [...new Set((suggestion.deliverables ?? input.deliverables).filter((d) => chosen.has(d as DraftInput["deliverables"][number])))],
+  };
+  return { draft, unverifiedClaims: [...unverified] };
+}
+
 export function briefDraftRoutes(r: Registry) {
   r.add("POST", "/projects/:id/brief/draft-assistance", "user", draftInput, async (c, input) => {
     const actor = user(c.actor);
@@ -32,14 +60,12 @@ export function briefDraftRoutes(r: Registry) {
     const organizationKey = digest(c.config.secret, "brief-drafts:" + parent.client_id);
     ensure(await rateLimit(c.db, organizationKey, 20, 3600), 429, "BRIEF_DRAFT_BUDGET",
       "Draft assistance is temporarily limited. You can continue manually.");
-    const draft = {
-      goal: privateText(input.goal), audience: privateText(input.audience),
-      style: privateText(input.style), deliverables: [...new Set(input.deliverables)],
-    };
+    const { draft, unverifiedClaims } = groundDraft(input, input);
     const questions = [
       ...(!draft.goal ? ["What are you launching or improving?"] : []),
       ...(!draft.audience ? ["Who should the finished work speak to?"] : []),
       ...(!draft.deliverables.length ? ["What files or formats does your team need?"] : []),
+      ...unverifiedClaims.map((claim) => `Can you confirm "${claim}" is verified and approved for use?`),
       "Which product claims are verified and approved for use?",
     ];
     return { status: "draft", manualIntake: true, source: "client_inputs", generator: "local-template-v1",

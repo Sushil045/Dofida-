@@ -1,6 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import "../src/styles.css";
+import "./case-transition.css";
+import "./interactions.css";
+import Interactions from "./Interactions";
+import NavigationMotion from "./blueprint/NavigationMotion";
 
 export const metadata: Metadata = {
   title: {
@@ -12,10 +17,11 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#05030d" };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body><NavigationMotion nonce={nonce} /><Interactions />{children}</body>
     </html>
   );
 }

@@ -3,10 +3,10 @@ import test from "node:test";
 import { calculateScope } from "./catalog-scope.ts";
 import { catalog, catalogServices, deliveryFormats, standardPackageGroups, standardPackages } from "./service-catalog.ts";
 
-test("all six service areas have distinct scoped deliverables", () => {
-  assert.equal(catalog.length, 6);
-  assert.equal(catalogServices.length, 25);
-  assert.equal(new Set(catalogServices.map(service => service.id)).size, 25);
+test("all eleven service areas have distinct scoped deliverables", () => {
+  assert.equal(catalog.length, 11);
+  assert.equal(catalogServices.length, 45);
+  assert.equal(new Set(catalogServices.map(service => service.id)).size, 45);
   for (const service of catalogServices) {
     const output = service.outputs[0];
     const format = deliveryFormats(service.id, output)[0];

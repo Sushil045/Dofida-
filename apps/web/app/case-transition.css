@@ -2,7 +2,7 @@
   position: fixed;
   inset-inline: 0;
   width: 100%;
-  z-index: 20;
+  z-index: 30;
   pointer-events: none;
 }
 

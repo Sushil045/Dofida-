@@ -8,7 +8,9 @@ PostgreSQL remains the authority. Media, mail and payment jobs have separate bou
 
 ## F20 Staff administration
 
-F20-01 and F20-02 passed locally. Project assignment and revocation require recent MFA, an authorized manager or owner, a scope check and a recorded reason. The actor cannot grant their own project role. Tests covered designer and support denial, cross-tenant denial, the existing organization support grant controls, audit evidence and immediate loss of project access on revocation. F20-03 remains open for dual-review refund thresholds and end-to-end finance review evidence. Existing refund reconciliation remains available.
+F20-01 and F20-02 passed locally. Project assignment and revocation require recent MFA, an authorized manager or owner, a scope check and a recorded reason. The actor cannot grant their own project role. Tests covered designer and support denial, cross-tenant denial, the existing organization support grant controls, audit evidence and immediate loss of project access on revocation.
+
+Migration 038 and the staff API add independent review for all new Razorpay refund requests. The request reserves the amount and records a reason. A different authorized owner or finance user can read the request and approve or decline it with a recorded reason. Decline releases the reserve. Approval claims one provider request, and ambiguous responses use the existing reconciliation path. The current policy requires review at every amount. Legacy refund rows and provider webhook reconciliation remain supported. The verification uses a simulated Razorpay response and a disposable database.
 
 ## F21 Manual recurring plans
 

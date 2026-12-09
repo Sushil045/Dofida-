@@ -40,3 +40,6 @@ export const rateGroups: readonly { id: string; title: string; rates: readonly R
     ["review-workflows", "Customer review workflows", "$150/setup", "One approved review platform and an automated request sequence."],
   ], note: "Warehouse storage, picking and packing, shipping, returns processing and helpdesk subscriptions are third-party charges." },
 ];
+
+export const rates: ReadonlyMap<string, { price: string; description: string }> = new Map(rateGroups.flatMap(group =>
+  group.rates.map(([id, , price, description]) => [id, { price, description }] as const)));

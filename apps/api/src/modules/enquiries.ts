@@ -45,9 +45,15 @@ export async function acceptEnquiry(
 
 export function enquiryRoutes(r: Registry) {
   r.add("GET", "/contact", "public", empty, async () => ({ country: "India" }));
-  r.add("POST", "/enquiries", "public", z.strictObject({
-    ...enquiryFields,
+  const requestFields = {
+    email: enquiryFields.email,
     website: z.literal("").optional(),
     requestId: z.uuid().optional(),
-  }), (c, input) => acceptEnquiry(c, input, "contact"));
+  };
+  r.add("POST", "/enquiries", "public", z.union([
+    z.strictObject({ ...requestFields, message: enquiryFields.message }),
+    z.strictObject({ ...requestFields, brief: z.string().trim().min(10).max(40_000) }),
+  ]), (c, input) => "brief" in input
+    ? acceptEnquiry(c, { email: input.email, message: input.brief, requestId: input.requestId }, "quote")
+    : acceptEnquiry(c, input, "contact"));
 }

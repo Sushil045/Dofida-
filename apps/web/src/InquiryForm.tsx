@@ -25,7 +25,7 @@ export function InquiryForm({ brief }: { brief?: string } = {}) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email,
-          message,
+          ...(brief === undefined ? { message } : { brief: message }),
           requestId: attempt.current.key,
           website: String(input.get("website") ?? ""),
         }),

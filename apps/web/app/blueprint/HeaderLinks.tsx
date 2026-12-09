@@ -4,10 +4,11 @@ import { usePathname } from "next/navigation";
 import styles from "./blueprint.module.css";
 
 const pages = [
-  { label: "Services", href: "/blueprint/services" },
-  { label: "Work", href: "/blueprint/work" },
-  { label: "About", href: "/blueprint/about" },
-  { label: "Pricing", href: "/blueprint/pricing" },
+  { label: "Home", href: "/" },
+  { label: "Services", href: "/services" },
+  { label: "Work", href: "/work" },
+  { label: "About", href: "/about" },
+  { label: "Pricing", href: "/pricing" },
 ];
 
 export default function HeaderLinks({ onNavigate }: { onNavigate?: () => void }) {

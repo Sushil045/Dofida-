@@ -3,7 +3,8 @@ import { project, staff, user } from "../platform/access.js";
 import type { Actor, Tx } from "../platform/database.js";
 import { ensure, missing } from "../platform/errors.js";
 import type { Registry } from "../platform/http.js";
-import { audit } from "../platform/outbox.js";
+import { audit, rateLimit } from "../platform/outbox.js";
+import { digest } from "../platform/crypto.js";
 import { empty, uuid } from "./catalog.js";
 import { minimalSummary } from "./tracking.js";
 
@@ -107,7 +108,61 @@ function nextAction(
   return "follow_milestones";
 }
 
+// F19-03: live project events over Server-Sent Events. Events are minimal ({v,id,kind,at});
+// clients fetch details through the authorized REST activity endpoint. PostgreSQL stays the source of truth.
+export const eventStreamLimits = { perUser: 3, connectsPerMinute: 30, pollMs: 1000 };
+const openStreams = new Map<string, number>();
+
 export function projectWorkspaceRoutes(r: Registry) {
+  r.add("GET", "/projects/:id/events", "user", empty, async c => {
+    const actor = user(c.actor);
+    const pid = c.params.id!;
+    await c.db.tx(actor, tx => project(tx, actor, pid));
+    ensure(await rateLimit(c.db, digest(c.config.secret, "project-events:" + actor.id), eventStreamLimits.connectsPerMinute, 60),
+      429, "RECONNECT_LIMIT", "Too many reconnects. Wait a minute and refresh.");
+    ensure((openStreams.get(actor.id) ?? 0) < eventStreamLimits.perUser, 429, "STREAM_LIMIT", "Too many open project views");
+    openStreams.set(actor.id, (openStreams.get(actor.id) ?? 0) + 1);
+    const { rows: [start] } = await c.db.pool.query("SELECT now() AS at");
+    let since: Date = start.at, sinceId = "00000000-0000-0000-0000-000000000000", busy = false, closed = false;
+    c.res.status(200);
+    c.res.setHeader("Content-Type", "text/event-stream");
+    c.res.setHeader("Cache-Control", "no-store");
+    c.res.setHeader("X-Accel-Buffering", "no");
+    c.res.flushHeaders();
+    c.res.write("retry: 5000\n\n");
+    const close = (reason?: string) => {
+      if (closed) return;
+      closed = true;
+      clearInterval(timer);
+      openStreams.set(actor.id, Math.max(0, (openStreams.get(actor.id) ?? 1) - 1));
+      if (reason && !c.res.writableEnded) c.res.write("event: " + reason + "\ndata: {}\n\n");
+      c.res.end();
+    };
+    const timer = setInterval(() => {
+      if (busy || closed) return;
+      busy = true;
+      void (async () => {
+        const { rowCount } = await c.db.pool.query(
+          `SELECT 1 FROM studio.sessions s JOIN studio.users u ON u.id=s.user_id
+           WHERE s.id=$1 AND s.expires_at>now() AND s.revoked_at IS NULL AND NOT u.disabled
+             AND (s.grant_id IS NULL OR studio.tracking_grant_active(s.grant_id))`, [actor.sessionId]);
+        if (!rowCount) return close("revoked");
+        const rows = await c.db.tx(actor, async tx => {
+          await project(tx, actor, pid);
+          return (await tx.query(
+            `SELECT id,kind,created_at FROM studio.project_activity
+             WHERE project_id=$1 AND (created_at,id)>($2::timestamptz,$3::uuid) ORDER BY created_at,id LIMIT 50`,
+            [pid, since, sinceId])).rows;
+        });
+        for (const row of rows) {
+          c.res.write("id: " + row.id + "\ndata: " + JSON.stringify({ v: 1, id: row.id, kind: row.kind, at: row.created_at }) + "\n\n");
+          since = row.created_at; sinceId = row.id;
+        }
+      })().catch(() => close("revoked")).finally(() => { busy = false; });
+    }, eventStreamLimits.pollMs);
+    c.req.on("close", () => close());
+  });
+
   r.add("GET", "/projects/:id/activity", "user", empty, async c => {
     const actor = user(c.actor);
     const cursor = activityCursor(c.req.query.before);

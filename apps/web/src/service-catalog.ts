@@ -16,6 +16,51 @@ export const catalog = [
       { id: "web-motion", title: "Web animations and micro-interactions", input: "Existing interface, interaction states and accessibility requirements.", outputs: ["Lottie animation", "Scroll transition", "Hover interaction"] },
       { id: "brand-motion", title: "Dynamic brand identity", input: "Approved logos, typography and motion usage guidelines.", outputs: ["Logo intro", "Ad bumper", "Branded transition"] },
       { id: "motion-ads", title: "Video and retargeting creatives", input: "Licensed footage, placement specs, verified data and approved copy.", outputs: ["4K ad edit", "Animated text and data overlay", "Modular retargeting asset"] },
+      { id: "video-production", title: "Product video shoots and editing", input: "Product samples, shot list, location and any talent or usage requirements.", outputs: ["Product demo video", "UGC-style video", "Social cut-down edit"] },
+    ],
+  },
+  {
+    id: "brand", title: "Brand identity and design",
+    services: [
+      { id: "logo-design", title: "Logo design", input: "Brand name, positioning, audience and any existing marks.", outputs: ["Primary logo", "Secondary mark", "Favicon and social avatar"] },
+      { id: "visual-identity", title: "Visual identity system", input: "Approved logo, brand values and reference brands.", outputs: ["Color palette", "Typography system", "Brand pattern"] },
+      { id: "brand-guidelines", title: "Brand guidelines", input: "Approved identity assets and usage rules.", outputs: ["Brand guidelines document", "Logo usage rules", "Asset library"] },
+      { id: "brand-refresh", title: "Brand refresh", input: "Current brand assets, what is not working and where the brand appears.", outputs: ["Identity audit", "Refreshed logo", "Rollout plan"] },
+    ],
+  },
+  {
+    id: "packaging", title: "Packaging and labels",
+    services: [
+      { id: "packaging-design", title: "Packaging design", input: "Dieline or box dimensions, verified product details, required regulatory text and print method.", outputs: ["Box design", "Pouch design", "Print-ready dieline artwork"] },
+      { id: "label-design", title: "Label design", input: "Container size, verified ingredients and claims, and printer specifications.", outputs: ["Front label", "Back label", "Label system for a range"] },
+      { id: "packaging-mockups", title: "Packaging mockups and renders", input: "Approved packaging artwork and the scenes or angles you need.", outputs: ["3D packaging mockup", "Unboxing render", "Shelf render"] },
+      { id: "unboxing-inserts", title: "Inserts and unboxing extras", input: "Brand assets, approved copy and insert sizes.", outputs: ["Thank-you card", "Instruction insert", "Sticker and tissue design"] },
+    ],
+  },
+  {
+    id: "print", title: "Print and marketing collateral",
+    services: [
+      { id: "catalogs-lookbooks", title: "Catalogs and lookbooks", input: "Product images, verified specifications, prices and page count.", outputs: ["Product catalog", "Lookbook", "Line sheet"] },
+      { id: "brochures-flyers", title: "Brochures and flyers", input: "Approved copy, images, sizes and print or digital use.", outputs: ["Brochure", "Flyer", "Leaflet"] },
+      { id: "stationery", title: "Business stationery", input: "Approved logo, contact details and printer specifications.", outputs: ["Business card", "Letterhead", "Email signature"] },
+      { id: "retail-displays", title: "Retail and event displays", input: "Display dimensions, venue rules, approved copy and print supplier specifications.", outputs: ["Point-of-sale display", "Trade-show booth graphic", "Roll-up banner"] },
+    ],
+  },
+  {
+    id: "illustration", title: "Illustration and 3D",
+    services: [
+      { id: "custom-illustration", title: "Custom illustration", input: "Subject, style references, placements and usage rights needed.", outputs: ["Editorial illustration", "Product illustration", "Pattern design"] },
+      { id: "icons-infographics", title: "Icons and infographics", input: "Verified data or features, brand style and where they will appear.", outputs: ["Icon set", "Infographic", "Diagram"] },
+      { id: "product-3d-modeling", title: "3D product modeling", input: "Product samples or technical drawings, dimensions, materials and finishes.", outputs: ["3D product model", "Material and texture setup", "360° spin"] },
+    ],
+  },
+  {
+    id: "content", title: "Copy, decks and digital design",
+    services: [
+      { id: "copywriting", title: "Brand and campaign copywriting", input: "Brand voice, audience, verified product facts and where the copy will run.", outputs: ["Tagline", "Campaign copy", "Website copy"] },
+      { id: "presentation-design", title: "Presentation and pitch deck design", input: "Outline or existing deck, approved data and brand assets.", outputs: ["Pitch deck", "Sales deck", "Presentation template"] },
+      { id: "web-design", title: "Landing page and email design", input: "Goal of the page or email, approved copy and brand assets.", outputs: ["Landing page design", "Website page design", "Email template design"] },
+      { id: "social-content", title: "Social media content kits", input: "Brand assets, campaign themes and the channels you post on.", outputs: ["Content calendar", "Carousel post", "Story template"] },
     ],
   },
   {
@@ -74,6 +119,25 @@ const suppliedFormats: Partial<Record<CatalogService["id"], readonly string[]>> 
   "listing-seo": ["Document", "CSV"],
   "catalog-architecture": ["Document", "CSV"],
   "channel-syndication": ["CSV", "XML"],
+  "video-production": ["MP4", "MOV"],
+  "logo-design": ["SVG", "PNG", "PDF"],
+  "visual-identity": ["PDF", "SVG"],
+  "brand-guidelines": ["PDF"],
+  "packaging-design": ["PDF", "AI"],
+  "label-design": ["PDF", "AI"],
+  "packaging-mockups": ["JPEG", "PNG"],
+  "unboxing-inserts": ["PDF"],
+  "catalogs-lookbooks": ["PDF"],
+  "brochures-flyers": ["PDF", "PNG"],
+  "stationery": ["PDF", "PNG"],
+  "retail-displays": ["PDF"],
+  "custom-illustration": ["SVG", "PNG"],
+  "icons-infographics": ["SVG", "PNG"],
+  "product-3d-modeling": ["GLB", "USDZ", "FBX"],
+  "copywriting": ["Document"],
+  "presentation-design": ["PDF", "PPTX"],
+  "web-design": ["Figma"],
+  "social-content": ["JPEG", "PNG"],
 };
 export function deliveryFormats(serviceId: CatalogService["id"], output: string) {
   if (serviceId === "web-motion") {
@@ -83,11 +147,11 @@ export function deliveryFormats(serviceId: CatalogService["id"], output: string)
 }
 
 export const listingBundles = [
-  { id: "listing-image-pack", version: 1, title: "5-image listing pack", price: "$179.40", lines: [
+  { id: "listing-image-pack", version: 1, title: "5-image listing pack", price: "$180", lines: [
     { serviceId: "listing-images", output: "Main image", quantity: 1, format: proposalFormat },
     { serviceId: "listing-images", output: "Feature graphic", quantity: 4, format: proposalFormat },
   ] },
-  { id: "listing-and-a-plus-pack", version: 1, title: "Listing visuals + A+ Content", price: "From $449.40", lines: [
+  { id: "listing-and-a-plus-pack", version: 1, title: "Listing visuals + A+ Content", price: "From $375", lines: [
     { serviceId: "listing-images", output: "Main image", quantity: 1, format: proposalFormat },
     { serviceId: "listing-images", output: "Feature graphic", quantity: 4, format: proposalFormat },
     { serviceId: "a-plus", output: "A+ module", quantity: 3, format: proposalFormat },
@@ -113,12 +177,22 @@ export const standardPackages = [
     { serviceId: "returns", output: "Returns intake", quantity: 1, format: proposalFormat },
     { serviceId: "returns", output: "Inspection workflow", quantity: 1, format: proposalFormat },
   ] },
+  { id: "logo-scope", version: 1, title: "Logo design scope", lines: [{ serviceId: "logo-design", output: "Primary logo", quantity: 1, format: proposalFormat }] },
+  { id: "packaging-scope", version: 1, title: "Packaging design scope", lines: [{ serviceId: "packaging-design", output: "Box design", quantity: 1, format: proposalFormat }] },
+  { id: "catalog-print-scope", version: 1, title: "Product catalog scope", lines: [{ serviceId: "catalogs-lookbooks", output: "Product catalog", quantity: 1, format: proposalFormat }] },
+  { id: "illustration-scope", version: 1, title: "Custom illustration scope", lines: [{ serviceId: "custom-illustration", output: "Product illustration", quantity: 1, format: proposalFormat }] },
+  { id: "pitch-deck-scope", version: 1, title: "Pitch deck scope", lines: [{ serviceId: "presentation-design", output: "Pitch deck", quantity: 1, format: proposalFormat }] },
   ...listingBundles,
 ] as const;
 
 export const serviceCategoryTitles = {
   graphics: "Product visuals",
   motion: "Motion & video",
+  brand: "Brand identity",
+  packaging: "Packaging & labels",
+  print: "Print & collateral",
+  illustration: "Illustration & 3D",
+  content: "Copy, decks & digital",
   listings: "Listings & catalogs",
   stores: "Stores & websites",
   growth: "Marketing & growth",
@@ -130,3 +204,9 @@ export const standardPackageGroups = catalog.map(group => ({
   title: serviceCategoryTitles[group.id],
   packages: standardPackages.filter(offer => offer.lines.every(line => group.services.some(service => service.id === line.serviceId))),
 }));
+
+// The public offer is a creative studio; the other areas stay bookable on request (decided 2026-12-08).
+const studioAreaIds: readonly string[] = ["graphics", "motion", "brand", "packaging", "print", "illustration", "content"];
+export const studioAreas = catalog.filter(group => studioAreaIds.includes(group.id));
+export const onRequestAreas = catalog.filter(group => !studioAreaIds.includes(group.id));
+export const onRequestLine = `Also available on request: ${onRequestAreas.map(group => serviceCategoryTitles[group.id].toLowerCase()).join(", ")}. Mention it in your brief.`;

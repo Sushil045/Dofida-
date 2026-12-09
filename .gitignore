@@ -16,3 +16,6 @@ next-env.d.ts
 /outputs/
 /samples/
 /work/
+
+# Designer photo kept out of the repository (privacy)
+apps/web/public/assets/[founder photo]

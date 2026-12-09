@@ -85,6 +85,7 @@ export function LiveAuth({ invalidLink, headingLevel = 1, trackingFirst = false,
   );
   const [pending, setPending] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [trackingDigits, setTrackingDigits] = useState("");
   const [stepUp, setStepUp] = useState(false);
   const [setup, setSetup] = useState<Setup>();
   const [challenge, setChallenge] = useState<Challenge>();
@@ -175,10 +176,10 @@ export function LiveAuth({ invalidLink, headingLevel = 1, trackingFirst = false,
       setStepUp(false);
       setChallenge(undefined);
       setSetup(undefined);
-      change("sign-in");
+      change(trackingFirst ? "track" : "sign-in");
     });
 
-  let title = "Dofida Live";
+  let title: ReactNode = "Dofida Live";
   let content: ReactNode;
   if (!status) {
     content = error ? (
@@ -193,25 +194,35 @@ export function LiveAuth({ invalidLink, headingLevel = 1, trackingFirst = false,
       <p role="status">Checking your session…</p>
     );
   } else if (!status.signedIn && mode === "track") {
-    title = modeLabels.track;
+    title = <>Track your <em>project.</em></>;
     content = !configured ? <>
       <p className="portal-preview-note">Project sign-in is unavailable in this preview.</p>
-      <p><a className="button primary" href="/live/example">Track an example project</a></p>
+      <p className="portal-lede">Your tracking ID arrives by email when your project starts.</p>
     </> : <>
-      <p>Enter the tracking ID from your project email and your Dofida account password.</p>
+      <p className="portal-lede">Use the tracking ID from your project email and your account password.</p>
       <form className="inquiry-form" onSubmit={submit(async (fields) => {
         if (!configured) throw new Error("Project sign-in is unavailable in this preview.");
-        const trackingId = String(fields.get("trackingId") ?? "").trim().toUpperCase();
-        if (!/^DF-[1-9][0-9]{0,18}$/.test(trackingId)) throw new Error("Enter a tracking ID like DF-1234.");
+        const trackingId = "DF-" + trackingDigits;
+        if (!/^DF-[1-9][0-9]{0,18}$/.test(trackingId)) throw new Error("Enter the number from your tracking ID, like 1234.");
         const { projectId } = await session<{ projectId: string }>("tracking-sign-in", {
           trackingId, password: String(fields.get("password") ?? ""),
         });
         window.history.replaceState(null, "", "/live?project=" + encodeURIComponent(projectId));
         await load();
       })}>
-        <label className="catalog-field">Tracking ID
-          <input name="trackingId" placeholder="DF-1234" autoComplete="username" autoCapitalize="characters" spellCheck={false} maxLength={24} required />
-        </label>
+        <div className="catalog-field"><label htmlFor="portal-tracking">Tracking ID</label>
+          <span className="portal-tracking" data-valid={/^[1-9][0-9]{0,18}$/.test(trackingDigits) || undefined}>
+            <span aria-hidden="true">DF-</span>
+            <input id="portal-tracking" name="trackingNumber" value={trackingDigits} placeholder="1234" inputMode="numeric"
+              autoComplete="username" spellCheck={false} maxLength={22} required aria-describedby="portal-tracking-help"
+              onChange={event => setTrackingDigits(event.target.value.toUpperCase().replace(/^\s*DF-?/, "").replace(/\D/g, "").slice(0, 19))} />
+            <span className="portal-tracking-check" aria-hidden="true"><svg viewBox="0 0 16 16" width="11" height="11"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+          </span>
+          <details className="portal-help" id="portal-tracking-help">
+            <summary>Where’s my tracking ID?</summary>
+            <p>It’s in your project email from Dofida and starts with DF-. Type or paste it here.</p>
+          </details>
+        </div>
         <div className="catalog-field"><label htmlFor="portal-password">Password</label>
           <span className="portal-password">
             <input id="portal-password" name="password" type={passwordVisible ? "text" : "password"} autoComplete="current-password" maxLength={256} required />
@@ -220,13 +231,15 @@ export function LiveAuth({ invalidLink, headingLevel = 1, trackingFirst = false,
             </button>
           </span>
         </div>
-        <button className="button primary" disabled={pending}>{pending ? "Opening project…" : "Track project"} <span className="portal-action-arrow" aria-hidden="true">→</span></button>
+        <button className="button primary" disabled={pending}>{pending ? "Opening project…" : "Track project"} <svg className="portal-action-arrow" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="M3 8h9M8.5 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+        {error && <p role="alert" className="portal-error">{error}</p>}
       </form>
       {configured && <div className="live-auth-actions">
         <button type="button" className="button" onClick={() => change("recover")}>Forgot password?</button>
-        <button type="button" className="button" onClick={() => change("sign-in")}>Sign in with email</button>
+        <button type="button" className="button" onClick={() => change("sign-in")}>Use email instead</button>
       </div>}
-      <p><a className="quiet-link" href="/live/example">Track an example project <span aria-hidden="true">→</span></a></p>
+      <div className="portal-divider" aria-hidden="true"><span>New to Dofida?</span></div>
+      <a className="quiet-link" href="/start">Start a project to get your tracking ID →</a>
     </>;
   } else if (!status.signedIn) {
     title = modeLabels[mode];
@@ -466,11 +479,10 @@ export function LiveAuth({ invalidLink, headingLevel = 1, trackingFirst = false,
 
   return (
     <section className="public-info section frame" data-portal-gate={trackingFirst && !status?.signedIn ? "" : undefined} aria-labelledby="live-title">
-      {trackingFirst && !status?.signedIn && <div className="portal-mark" aria-hidden="true"><span>✦</span></div>}
       <Heading id="live-title">{title}</Heading>
       {content}
       {message && <p role="status">{message}</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && !(trackingFirst && mode === "track" && status && !status.signedIn) && <p role="alert">{error}</p>}
       {stepUp && (
         <button
           className="button"

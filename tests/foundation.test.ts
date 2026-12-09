@@ -129,3 +129,27 @@ test("minor-unit amounts stay exact and reject fractional, negative or unsafe va
   for (const value of ["-1", "1.5", "NaN", "01", 9007199254740992])
     assert.throws(() => minorAmount(value));
 });
+
+test("F22-03 a misbehaving model cannot add ungrounded fields, private data or unverified claims", async () => {
+  const { groundDraft } = await import("../apps/api/src/modules/brief-drafts.js");
+  const input = { consent: true, goal: "Launch our 250 ml lavender body wash on Amazon", style: "Soft and calm",
+    deliverables: ["listing_images" as const] };
+  // Simulated model output: invents an audience, adds a deliverable, leaks contact data and adds claims.
+  const hallucinated = {
+    goal: "Launch the #1 clinically proven 250 ml body wash, 99% natural. Email buyer@example.test or see https://evil.test",
+    audience: "Women 25-34 in Mumbai",
+    style: "Soft and calm, award-winning look",
+    deliverables: ["listing_images", "product_video"],
+  };
+  const { draft, unverifiedClaims } = groundDraft(input, hallucinated);
+  assert.equal(draft.audience, null, "audience was not supplied, so it must not be invented");
+  assert.deepEqual(draft.deliverables, ["listing_images"], "only deliverables the client chose");
+  assert.ok(draft.goal?.includes("250"), "a number the client supplied is kept");
+  for (const leaked of ["buyer@example.test", "evil.test", "#1", "clinically", "99%", "award-winning"]) {
+    assert.ok(!JSON.stringify(draft).includes(leaked), leaked + " must not reach the client draft");
+  }
+  assert.ok(unverifiedClaims.some((claim) => /clinically/i.test(claim)));
+  assert.ok(unverifiedClaims.some((claim) => claim.startsWith("99")));
+  const oversized = groundDraft(input, { goal: "x".repeat(5000) });
+  assert.ok((oversized.draft.goal ?? "").length <= 400, "model output is size-capped");
+});

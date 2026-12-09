@@ -1,17 +1,18 @@
 import StudioFooter from "../StudioFooter";
 import type { Metadata } from "next";
+import { publicMetadata } from "../../seo";
 import { rateGroups } from "./rates";
-import { listingBundles } from "../../../src/service-catalog";
+import { listingBundles, onRequestLine } from "../../../src/service-catalog";
+
+// rateGroups lists the studio areas (visuals, motion) first; the rest are on request.
+const studioRates = rateGroups.slice(0, 2);
 import EditorialHeader from "../EditorialHeader";
 import home from "../home.module.css";
 import "../home-utilities.css";
 import styles from "./pricing.module.css";
+import PriceEstimator from "./PriceEstimator";
 
-export const metadata: Metadata = {
-  title: "Pricing",
-  description: "Compare starting scopes for ecommerce creative and prepare a brief for a tailored proposal.",
-  robots: { index: false, follow: false },
-};
+export const metadata: Metadata = publicMetadata("/pricing", "Pricing", "Compare starting scopes for ecommerce creative and prepare a brief for a tailored proposal.");
 
 const paymentSteps = {
   Proposal: "Confirm your price, files, usage rights and timing.",
@@ -30,25 +31,26 @@ export default function PricingPage() {
           <p>Starting prices in USD. Your proposal confirms the final scope and price.</p>
         </header>
         <nav className={styles.categoryNav} aria-label="Pricing categories">
-          {rateGroups.map(group => <a key={group.id} href={`#pricing-${group.id}`}>{group.title}</a>)}
+          {studioRates.map(group => <a key={group.id} href={`#pricing-${group.id}`}>{group.title}</a>)}
         </nav>
         <section className={styles.scopes} aria-label="Bundles and custom projects">
           <div className="df:grid df:grid-cols-1 df:md:grid-cols-3">
             {listingBundles.map(bundle => (
-              <article className={styles.scope} key={bundle.id}>
+              <article className={styles.scope} data-spotlight key={bundle.id}>
                 <h2>{bundle.title}</h2>
                 <p><strong>{bundle.price}</strong></p>
                 <a className={styles.action} href={`/start?package=${bundle.id}`} aria-label={`Start with ${bundle.title}`}>Start with this pack <span className={styles.arrow} aria-hidden="true" /></a>
               </article>
             ))}
-            <article className={styles.scope}>
+            <article className={styles.scope} data-spotlight>
               <h2>Custom project</h2>
               <p>Combine services in one quote.</p>
               <a className={styles.action} href="/start?mode=custom">Build a custom brief <span className={styles.arrow} aria-hidden="true" /></a>
             </article>
           </div>
         </section>
-        {rateGroups.map(group => (
+        <PriceEstimator />
+        {studioRates.map(group => (
           <section className={styles.rateGroup} key={group.id} id={`pricing-${group.id}`} aria-labelledby={`title-${group.id}`}>
             <h2 id={`title-${group.id}`}>{group.title}</h2>
             <ul className={styles.rateList}>
@@ -63,6 +65,7 @@ export default function PricingPage() {
             {group.note && <p className={styles.rateNote}>{group.note}</p>}
           </section>
         ))}
+        <p className={styles.rateNote}><a href="/start?mode=custom">{onRequestLine}</a></p>
         <section className={styles.terms} aria-labelledby="pricing-terms">
           <h2 id="pricing-terms">How payment works</h2>
           <dl>

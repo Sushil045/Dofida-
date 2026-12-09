@@ -1,4 +1,6 @@
-import { PublicSite } from "./public-site";
+import Blueprint from "./blueprint/Blueprint";
+import PixelOpening from "./blueprint/PixelOpening";
+import "./blueprint/home-utilities.css";
 import { publicMetadata, publicSiteOrigin } from "./seo";
 
 export const metadata = publicMetadata("/", "Ecommerce Graphic Design & Product Visuals",
@@ -11,6 +13,7 @@ export default function HomePage() {
     {organization && <script type="application/ld+json" dangerouslySetInnerHTML={{
       __html: JSON.stringify(organization).replace(/</g, "\\u003c"),
     }} />}
-    <PublicSite route={{ kind: "home" }} />
+    <Blueprint />
+    <PixelOpening />
   </>;
 }

@@ -3,6 +3,7 @@ import {parseConfig} from '../../api/src/platform/config.js';
 import {Database} from '../../api/src/platform/database.js';
 import {runJob} from '../../api/src/platform/outbox.js';
 import {createJobHandler} from './handler.js';
+import {rebuildQueue} from './rebuild.js';
 
 if(!process.env.WORKER_DATABASE_URL)throw new Error('WORKER_DATABASE_URL is required');
 const config=parseConfig({...process.env,DATABASE_URL:process.env.WORKER_DATABASE_URL},'worker');
@@ -23,6 +24,7 @@ const lanes=[
 ] as const;
 process.on('SIGINT',()=>{stopping=true;});process.on('SIGTERM',()=>{stopping=true;});
 console.log(JSON.stringify({level:'info',event:'worker_started',status:workerStatus}));
+if(!recoveryHold)console.log(JSON.stringify({level:'info',event:'queue_rebuilt',...await rebuildQueue(db)}));
 let heartbeatBusy=false;
 async function heartbeat(){
   if(heartbeatBusy||stopping)return;

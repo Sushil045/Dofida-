@@ -111,7 +111,7 @@ export function recurringPlanRoutes(r: Registry) {
                FROM studio.capture_allocations a
                JOIN studio.payment_captures cap ON cap.id=a.capture_id AND cap.currency=o.currency
                JOIN studio.payment_attempts att ON att.id=cap.attempt_id AND att.obligation_id=p.id AND att.status='captured'
-               WHERE a.obligation_id=p.id AND NOT EXISTS (
+               WHERE a.obligation_id=p.id AND NOT cap.dispute_hold AND NOT EXISTS (
                  SELECT 1 FROM studio.refunds refund WHERE refund.capture_id=cap.id AND refund.status IN ('pending','unknown')
                )
              )) FROM studio.payment_obligations p WHERE p.order_id=o.id) IS TRUE

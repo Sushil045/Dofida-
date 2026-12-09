@@ -527,13 +527,16 @@ test(
                     (SELECT count(*) FROM studio.secure_envelopes) AS envelopes`,
           )).rows[0];
         const before = await notificationState();
+        const sentinel = randomUUID();
+        const noteBody = "Private studio note " + sentinel;
+        const replyBody = "Private studio reply " + sentinel;
         const note = await data(
           await call(
             manager,
             "/deliverable-versions/" + v1 + "/threads",
             "POST",
             {
-              body: "Private studio note sentinel",
+              body: noteBody,
               anchor: { kind: "general" },
               visibility: "internal",
             },
@@ -544,7 +547,7 @@ test(
             manager,
             "/review-threads/" + note.id + "/comments",
             "POST",
-            { body: "Private studio reply sentinel" },
+            { body: replyBody },
           ),
         );
         assert.deepEqual(await notificationState(), before);
@@ -552,7 +555,7 @@ test(
           await call(manager, "/review-threads/" + note.id + "/comments"),
         );
         assert.ok(staffReplies.some((comment: { id: string; body: string }) =>
-          comment.id === reply.id && comment.body === "Private studio reply sentinel"));
+          comment.id === reply.id && comment.body === replyBody));
         assert.equal(
           (await call(buyer, "/review-threads/" + note.id + "/comments"))
             .status,
@@ -583,7 +586,10 @@ test(
         const clientThreads = await data(
           await call(buyer, "/deliverable-versions/" + v1 + "/threads"),
         );
-        assert.ok(!JSON.stringify(clientThreads).includes("sentinel"));
+        assert.ok(!JSON.stringify(clientThreads).includes(sentinel));
+        const clientActivity = await data(await call(buyer, "/projects/" + alpha.pid + "/activity"));
+        assert.ok(Array.isArray(clientActivity.events));
+        assert.ok(!JSON.stringify(clientActivity).includes(sentinel));
         assert.equal(
           (
             await db.tx(buyer.actor, (tx) =>
@@ -614,14 +620,19 @@ test(
           ),
           { code: "42501" },
         );
-        const queue = await sql.query(
-          "SELECT payload FROM studio.outbox WHERE payload::text LIKE '%sentinel%'",
+        const { rows: tables } = await sql.query<{ tablename: string }>(
+          "SELECT tablename FROM pg_tables WHERE schemaname='studio' AND tablename NOT IN ('review_threads','review_comments')",
         );
-        assert.equal(queue.rowCount, 0);
-        const privateAudit = await sql.query(
-          "SELECT summary FROM studio.audit_events WHERE summary::text LIKE '%sentinel%'",
-        );
-        assert.equal(privateAudit.rowCount, 0);
+        assert.ok(tables.some(table => table.tablename === "outbox"));
+        assert.ok(tables.some(table => table.tablename === "audit_events"));
+        for (const { tablename } of tables) {
+          const matches = await sql.query(
+            `SELECT 1 FROM studio.${pg.escapeIdentifier(tablename)} AS row_data
+             WHERE strpos(to_jsonb(row_data)::text, $1) > 0 LIMIT 1`,
+            [sentinel],
+          );
+          assert.equal(matches.rowCount, 0, `Private review text persisted in studio.${tablename}`);
+        }
       },
     );
     await t.test(
@@ -863,3 +874,11 @@ test(
     });
   },
 );
+
+test("F11-03 report exports and notification templates never read review comment tables", async () => {
+  const { readFile } = await import("node:fs/promises");
+  for (const file of ["reports.ts", "notifications.ts", "project-messages.ts"]) {
+    const source = await readFile(new URL("../../apps/api/src/modules/" + file, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /review_threads|review_comments/, file + " must not read review comment text");
+  }
+});

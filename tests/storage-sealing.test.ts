@@ -103,3 +103,29 @@ test('F10 S3 sealing requires a real version and reads back the version created 
     assert.ok(downloaded?.destroyed);
   } finally { storage.close(); }
 });
+
+test('F10-01 managed storage refuses a late overwrite of an existing object (simulated S3 conditional write)', async t => {
+  const storage = new Storage(parseConfig({
+    NODE_ENV:'test', DATABASE_URL:'postgres://test:test@localhost/test',
+    TOKEN_SECRET:'a'.repeat(64), ENVELOPE_KEY:'b'.repeat(64),
+    STORAGE_MODE:'s3', S3_BUCKET:'synthetic-fixture', S3_REGION:'us-east-1',
+  }));
+  const objects = new Map<string, Buffer>();
+  t.mock.method(S3Client.prototype, 'send', async (command: unknown) => {
+    assert.ok(command instanceof PutObjectCommand || command instanceof HeadObjectCommand);
+    const key = String(command.input.Key);
+    if (command instanceof PutObjectCommand) {
+      // Real S3 answers If-None-Match:* on an existing key with 412 Precondition Failed.
+      if (command.input.IfNoneMatch === '*' && objects.has(key)) throw Object.assign(new Error('PreconditionFailed'), { $metadata: { httpStatusCode: 412 } });
+      objects.set(key, Buffer.from(command.input.Body as Buffer));
+      return { VersionId: 'v1' };
+    }
+    return { VersionId: 'v1', ContentLength: objects.get(key)?.length };
+  });
+  try {
+    const key = 'clean/11111111-1111-4111-8111-111111111111/33333333-3333-4333-8333-333333333333';
+    await storage.put(key, Buffer.from('scanned original'), 'image/png');
+    await assert.rejects(storage.put(key, Buffer.from('late replacement'), 'image/png'), { code: 'UPLOAD_ALREADY_WRITTEN' });
+    assert.equal(objects.get(key)?.toString(), 'scanned original');
+  } finally { storage.close(); }
+});
