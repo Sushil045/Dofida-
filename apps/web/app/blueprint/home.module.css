@@ -379,6 +379,16 @@
 .page .closing .button:hover { background:transparent; color:var(--paper); border-color:var(--paper); }
 .closing .textLink { color:var(--paper); }
 
+/* Free sample: a pill under the hero actions and a callout band after Selected work. */
+.samplePill { display:inline-flex; align-items:center; gap:.6rem; min-height:44px; padding:.35rem .9rem .35rem .4rem; border:1px solid rgba(244,238,248,.28); border-radius:999px; color:var(--paper); font-size:.9rem; font-weight:560; text-decoration:none; transition:background .16s ease, border-color .16s ease; }
+.samplePill b { padding:.28rem .6rem; border-radius:999px; background:#c9b6e4; color:var(--stage); font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+.samplePill:hover { background:rgba(244,238,248,.08); border-color:rgba(244,238,248,.55); text-decoration:none; }
+.sampleBand { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1.5rem 3rem; margin-bottom:clamp(3.5rem,9vw,8rem); padding:clamp(1.5rem,4.5vw,4rem); background:var(--wash); }
+.sampleBand > div { display:grid; gap:.8rem; max-width:44rem; }
+.page .sampleBand h2 { font-size:clamp(2rem,4.2vw,4.2rem); }
+.sampleBand p { color:var(--muted); line-height:1.5; max-width:52ch; }
+.page .sampleBand .sampleKicker { font:600 .75rem/1 var(--sans); letter-spacing:.1em; text-transform:uppercase; color:#503477; }
+
 /* How we work: four numbered steps on a ruled line, two-by-two on tablets, stacked on phones. */
 .steps { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border-top:1px solid var(--ink); }
 .steps li { display:flex; flex-direction:column; gap:.6rem; padding:1.1rem clamp(.8rem,1.6vw,1.6rem) 1.4rem 0; }

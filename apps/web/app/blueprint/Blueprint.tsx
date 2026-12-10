@@ -104,6 +104,7 @@ export default function Blueprint() {
               <a className={styles.button} data-magnetic href="/start">Start a project <span aria-hidden="true">↗</span></a>
               <a className={styles.textLink} href="#selected-work">View work</a>
             </div>
+            <a className={styles.samplePill} href="/sample"><b>Free</b>Try a sample image first <span aria-hidden="true">↗</span></a>
             </div>
           </div>
           <figure className={styles.study}>
@@ -152,6 +153,15 @@ export default function Blueprint() {
             <a className={styles.textLink} href="/work">View all work</a>
           </div>
           <FeaturedWork />
+        </section>
+
+        <section className={styles.sampleBand} aria-labelledby="sample-title">
+          <div>
+            <p className={styles.sampleKicker}>Free sample</p>
+            <h2 id="sample-title">See your product <em>before you pay.</em></h2>
+            <p>Send us one product and we’ll design one listing image for it, free. No payment details, no obligation.</p>
+          </div>
+          <a className={styles.button} data-magnetic href="/sample">Get a free sample <span aria-hidden="true">↗</span></a>
         </section>
 
         <section className={styles.section} aria-labelledby="services-title">
