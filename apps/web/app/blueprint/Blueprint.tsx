@@ -21,6 +21,18 @@ const services = [
   { title: "Visualize a product", description: "Photography and rendering for products you want customers to see up close.", href: "/services/photography-rendering" },
 ];
 
+// Homepage copy of the four process steps, each with how AI is used in it.
+const workSteps = [
+  ["Brief", "Your product, your audience, your goals. One shared starting point.",
+    "AI turns your notes and listing into a structured brief and checks it for gaps."],
+  ["Create", "A considered visual direction, developed one deliverable at a time.",
+    "AI explores many directions and scenes in hours, not days. Designers choose, direct and finish each one."],
+  ["Review", "See the work, leave clear feedback and shape the next version.",
+    "Your feedback turns into precise revisions, so new versions come back faster."],
+  ["Deliver", "Approved files, named and organized for the places they need to go.",
+    "Every approved image is resized and exported for each marketplace and ad format."],
+] as const;
+
 export default function Blueprint() {
   const [divider, setDivider] = useState(50);
   const comparison = useRef({ current: 50, target: 50, frame: 0, timers: [] as number[] });
@@ -164,6 +176,26 @@ export default function Blueprint() {
             </div>
           </div>
           <DeliverableExplorer key={serviceIndex} initialSelection={serviceIndex === 1 ? 2 : 0} />
+        </section>
+
+        <section className={styles.section} aria-labelledby="process-title">
+          <div className={styles.sectionHead}>
+            <h2 id="process-title">How we <em>work</em></h2>
+            <a className={styles.textLink} href="/process">See the full process</a>
+          </div>
+          <ol className={styles.steps}>
+            {workSteps.map(([title, text, ai], index) => (
+              <li key={title}>
+                <span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                <h3>{title}</h3>
+                <p>{text}</p>
+                <p className={styles.stepAi}><b>With AI</b>{ai}</p>
+              </li>
+            ))}
+          </ol>
+          <p className={styles.stepsNote}>
+            AI does the repetitive work so our designers spend their time on direction and finish. Every step happens in the <a href="/live">Client portal</a>: you see each version, leave feedback on it and download the approved files.
+          </p>
         </section>
 
         <section className={styles.closing} aria-labelledby="closing-title">

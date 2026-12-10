@@ -54,29 +54,14 @@
 }
 .formatChoices button[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:var(--paper); }
 .formatChoices button:focus-visible { outline-color:var(--ink); }
-.composition {
-  min-width:0;
-  display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(0,.85fr);
-  background:var(--wash);
-  align-items:stretch;
-  overflow:hidden;
-}
-.composition img { width:100%; height:100%; min-height:0; aspect-ratio:1.45; object-fit:cover; display:block; }
-.composition figcaption {
-  align-content:center;
-  display:grid;
-  gap:.55rem;
-  padding:clamp(.8rem,3vw,2.6rem);
-  color:var(--ink);
-}
-.composition strong { font:400 clamp(1.45rem,4.5vw,4.5rem)/.95 var(--display); letter-spacing:-.04em; }
-.composition[data-layout="story"] { grid-template-columns:minmax(0,.85fr) minmax(0,1fr); background:var(--paper); border:1px solid var(--rule); }
-.composition[data-layout="story"] figcaption { grid-area:1 / 1; }
-.composition[data-layout="story"] img { grid-area:1 / 2; object-position:23% 45%; }
-.composition[data-layout="campaign"] { background:var(--stage); }
-.composition[data-layout="campaign"] figcaption { color:var(--paper); }
-.composition[data-layout="campaign"] strong { font-style:italic; }
+/* Real delivered work, shown whole: square listings, wide A+ modules and banners share one frame. */
+.composition { min-width:0; }
+.composition > a { display:block; aspect-ratio:2.1; background:var(--wash); padding:clamp(.6rem,2vw,1.6rem); }
+.composition img { width:100%; height:100%; display:block; object-fit:contain; }
+.composition figcaption { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:.3rem 1rem; padding-top:.75rem; }
+.composition strong { font:400 clamp(1.3rem,2.2vw,1.9rem)/1.1 var(--display); letter-spacing:-.035em; }
+.composition figcaption span { color:var(--muted); font-size:.94rem; }
+@media (max-width:750px) { .composition > a { aspect-ratio:1.35; } }
 .fileList { list-style:none; padding:0; }
 .fileList button span:first-child { overflow-wrap:anywhere; font-weight:650; }
 .fileList button span:last-child { color:var(--muted); font-size:.78rem; }

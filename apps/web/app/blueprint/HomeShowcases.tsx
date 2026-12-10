@@ -1,59 +1,42 @@
 "use client";
 
 import { useState } from "react";
-import { projects } from "../../src/data";
 import styles from "./showcases.module.css";
 import artwork from "./work/collection.json";
 
-const product = projects[0];
-// One real project per service type, in collection order (shortcut: owner has not picked the featured set yet).
-const featuredProjects = ["fortune-dishwasher", "great-hornbill", "demezcla-clay-mask", "brahm-aura"].map(slug => {
+// A real delivered image from work/collection.json, picked by project and image number.
+function pick(slug: string, index: number) {
   const item = artwork.find(entry => entry.slug === slug)!;
-  return { slug, title: item.title, category: item.label, image: item.images[0].src, alt: `${item.title}, ${item.label.toLowerCase()} by Dofida` };
-});
+  const image = item.images[index];
+  return { slug, title: item.title, category: item.label, image: image.src, width: image.width, height: image.height,
+    alt: `${item.title}, ${item.label.toLowerCase()} by Dofida` };
+}
+
+// Strongest work first, each opening on its best image. Aaurash is left out: its files are only 533px wide.
+const featuredProjects = [
+  pick("brahm-aura", 1), pick("great-hornbill", 2), pick("fortune-dishwasher", 3),
+  pick("tezron-red-cable", 0), pick("demezcla-clay-mask", 0),
+];
 
 const deliverables = [
-  {
-    id: "listing",
-    label: "Listing image",
-    service: "/services/listing-images",
-    headline: "Daily body wash.",
-    use: "An image for the product gallery that makes the product easy to recognize.",
-    output: "Product gallery image",
-    format: "JPEG",
-    filename: "soft-form-listing.jpg",
-  },
-  {
-    id: "story",
-    label: "A+ content",
-    service: "/services/a-plus",
-    headline: "A closer look at Soft form.",
-    use: "A product story module for the detail page, with room for verified features and material details.",
-    output: "Product detail page module",
-    format: "PNG",
-    filename: "soft-form-a-plus.png",
-  },
-  {
-    id: "campaign",
-    label: "Campaign graphic",
-    service: "/services/posters-banners",
-    headline: "Make time for Soft form.",
-    use: "A wide creative composition for a campaign or storefront banner.",
-    output: "Campaign banner",
-    format: "WebP",
-    filename: "soft-form-campaign.webp",
-  },
+  { id: "listing", label: "Listing image", service: "/services/listing-images", work: pick("great-hornbill", 0),
+    use: "An image for the product gallery that makes the product easy to recognize." },
+  { id: "story", label: "A+ content", service: "/services/a-plus", work: pick("demezcla-clay-mask", 1),
+    use: "A product story module for the detail page, showing how the product is used and why it works." },
+  { id: "campaign", label: "Campaign graphic", service: "/services/posters-banners", work: pick("brahm-aura", 0),
+    use: "A wide creative composition for a campaign or storefront banner." },
 ] as const;
 
 type Deliverable = (typeof deliverables)[number];
 
 function ProductComposition({ item }: { item: Deliverable }) {
+  const { work } = item;
   return (
-    <figure className={styles.composition} data-layout={item.id} key={item.id}>
-      <img src={product.image} alt={product.alt} width={1400} height={933} loading="lazy" />
-      <figcaption>
-        <strong>{item.headline}</strong>
-      </figcaption>
+    <figure className={styles.composition} key={item.id}>
+      <a href={`/work/${work.slug}`} aria-label={`Open ${work.title} case study`}>
+        <img src={work.image} alt={work.alt} width={work.width} height={work.height} loading="lazy" />
+      </a>
+      <figcaption><strong>{work.title}</strong><span>{work.category}</span></figcaption>
     </figure>
   );
 }
@@ -85,7 +68,7 @@ export function FeaturedWork() {
         <a className={styles.featuredImage} data-tilt href={`/work/${project.slug}`} aria-label={`Open ${project.title} case study`}>
           <div key={project.slug} className={styles.imageReveal} data-reveal={showReveal}>
             <img src={project.image} alt={project.alt} data-dofida-case-image={project.slug}
-            width={1400} height={933} loading="lazy" />
+            width={project.width} height={project.height} loading="lazy" />
             <span aria-hidden="true" className={styles.revealBands}><i /><i /><i /></span>
           </div>
         </a>
