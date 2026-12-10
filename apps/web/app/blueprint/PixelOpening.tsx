@@ -3,20 +3,17 @@
 import { useEffect, useRef } from "react";
 import styles from "./pixel-opening.module.css";
 
+// Slash intro: three slanted bands (plain lavender to designed purple) cut across,
+// then the wordmark docks into the header logo. Plays once per tab session.
 export default function PixelOpening() {
   const overlay = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const layer = overlay.current;
-    const surface = canvas.current;
-    const context = surface?.getContext("2d");
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    if (!layer || !surface || !context || motion.matches || location.hash) return;
+    if (!layer || motion.matches || location.hash) return;
 
-    const choice = new URLSearchParams(location.search).get("pixels");
-    const preview = choice === "scan" || choice === "diagonal" || choice === "center" || choice === "dissolve";
-    const scan = choice !== "diagonal" && choice !== "center" && choice !== "dissolve";
+    const preview = new URLSearchParams(location.search).has("intro");
     const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
     const pageWindow = window as Window & {
       navigation?: { activation?: { from?: { url?: string } } };
@@ -31,75 +28,90 @@ export default function PixelOpening() {
     const key = "dofida:pixel-opening";
     try {
       if (!preview && sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
     } catch {
       if (!preview) return;
     }
 
-    const block = choice === "dissolve" ? 12 : 32;
-    const columns = Math.ceil(innerWidth / (scan ? 68 : block));
-    const rows = Math.ceil(innerHeight / (scan ? 19 : block));
-    surface.width = columns;
-    surface.height = rows;
-    const steps = Array.from({ length: 40 }, () => new Path2D());
-    for (let y = 0; y < rows; y += 1) {
-      for (let x = 0; x < columns; x += 1) {
-        const u = (x + .5) / columns;
-        const v = (y + .5) / rows;
-        const noise = ((x * 37 + y * 71 + x * y * 13) % 101) / 101;
-        // Offset strips along an upward front to evoke a digital video cut.
-        const scanOffset = ((Math.floor(x / 2) * 7 + Math.floor(y / 3) * 3) % 11) / 11;
-        const order = scan ? (1 - v) * .84 + scanOffset * .12 + noise * .04
-          : choice === "center" ? Math.hypot(u - .5, v - .5) * 1.24 + noise * .1
-          : choice === "dissolve" ? noise * .72 + v * .28 : (u * .68 + v * .32) * .9 + noise * .1;
-        steps[Math.floor(order * (steps.length - 1))].rect(x, y, 1, 1);
-      }
-    }
+    const mark = layer.querySelector("span")!;
+    const bands = [...layer.querySelectorAll("i")];
+    const logo = document.querySelector<HTMLElement>('header a[aria-label="Dofida home"]');
+    const ease = "cubic-bezier(.76, 0, .24, 1)";
+    const animations: Animation[] = [];
+    const play = (target: Element, frames: Keyframe[], options: KeyframeAnimationOptions) => {
+      const animation = target.animate(frames, { fill: "both", ...options });
+      animations.push(animation);
+      return animation;
+    };
 
-    context.fillStyle = "#ebddd7";
-    context.fillRect(0, 0, columns, rows);
-    context.globalCompositeOperation = "destination-out";
-    let frame = 0;
-    let cleared = 0;
-    let start: number | undefined;
+    // Dock target: the wordmark ends exactly on the header logo, in its own type.
+    let dock = "translate(-50%, -50%)";
+    if (logo) {
+      const box = logo.getBoundingClientRect();
+      const type = getComputedStyle(logo);
+      Object.assign(mark.style, { fontFamily: type.fontFamily, fontWeight: type.fontWeight, fontSize: type.fontSize, letterSpacing: type.letterSpacing });
+      layer.hidden = false;
+      // offset sizes ignore the scale(1.6) transform, unlike getBoundingClientRect.
+      // clientWidth leaves out the scrollbar, matching where left: 50% lands.
+      dock = `translate(${box.left + box.width / 2 - layer.clientWidth / 2 - mark.offsetWidth / 2}px, ${box.top + box.height / 2 - layer.clientHeight / 2 - mark.offsetHeight / 2}px)`;
+      logo.style.visibility = "hidden";
+    }
     layer.hidden = false;
 
+    let frame = 0;
     function stop() {
       cancelAnimationFrame(frame);
+      animations.forEach((animation) => animation.cancel());
       layer!.hidden = true;
+      mark.style.color = "";
+      if (logo) logo.style.visibility = "";
     }
 
-    function draw(now: number) {
-      if (start === undefined) {
-        start = now;
-        try { sessionStorage.setItem(key, "1"); } catch { /* Preview still plays. */ }
-      }
-      const elapsed = now - start;
-      const progress = Math.max(0, Math.min(1, (elapsed - 260) / 1740));
-      if (scan) {
-        const eased = progress * progress * (3 - 2 * progress);
-        const front = eased * (steps.length + 3);
-        const fade = Math.min(1, progress / .46);
-        layer!.style.setProperty("--wordmark-opacity", String(1 - fade * fade * (3 - 2 * fade)));
-        context!.globalCompositeOperation = "source-over";
-        context!.fillRect(0, 0, columns, rows);
-        context!.globalCompositeOperation = "destination-out";
-        for (let index = 0; index < Math.min(front, steps.length); index += 1) {
-          context!.globalAlpha = Math.min(1, (front - index) / 3);
-          context!.fill(steps[index]);
-        }
-        context!.globalAlpha = 1;
-        if (progress === 1) stop();
-        else frame = requestAnimationFrame(draw);
-        return;
-      }
-      layer!.style.setProperty("--wordmark-opacity", String(1 - Math.min(1, progress * 3)));
-      const target = Math.floor(progress * steps.length);
-      while (cleared < target) context!.fill(steps[cleared++]);
-      if (progress === 1) stop();
-      else frame = requestAnimationFrame(draw);
-    }
+    // Timeline (ms): wordmark rises 0-200; bands cover by 780; wordmark docks 680-1060
+    // under full cover; the dark band slides off 1060-1580.
+    const centre = "translate(-50%, -50%) scale(1.6)";
+    play(mark, [
+      { transform: centre, clipPath: "inset(100% 0 0 0)", easing: "cubic-bezier(.22, 1, .36, 1)" },
+      { transform: centre, clipPath: "inset(0 0 0 0)", offset: 200 / 1060 },
+      { transform: centre, clipPath: "inset(0 0 0 0)", offset: 680 / 1060, easing: ease },
+      { transform: `${dock} scale(1)`, clipPath: "inset(0 0 0 0)" },
+    ], { duration: 1060 });
+    bands.forEach((band, index) => play(band,
+      [{ transform: "translateX(-135%) skewX(-14deg)" }, { transform: "translateX(0) skewX(-14deg)" }],
+      { duration: 420, delay: 200 + index * 80, easing: ease }));
+    // Once the darkest band covers everything, drop the cream and the lighter bands.
+    play(layer, [{ backgroundColor: "#ebddd7" }, { backgroundColor: "transparent" }], { duration: 1, delay: 800 });
+    bands.slice(0, -1).forEach((band) => play(band, [{ opacity: 1 }, { opacity: 0 }], { duration: 1, delay: 800 }));
+    const last = bands.at(-1)!;
+    const exit = play(last,
+      [{ transform: "translateX(0) skewX(-14deg)" }, { transform: "translateX(135%) skewX(-14deg)" }],
+      { duration: 520, delay: 1060, easing: ease, fill: "forwards" });
+    exit.finished.then(stop, () => undefined);
 
-    frame = requestAnimationFrame(draw);
+    // Each frame, read which band is behind the wordmark: ink on cream, lavender or the page,
+    // cream on the purple and dark bands. Exact at any screen size.
+    const covers = (band: HTMLElement, x: number, y: number) => {
+      const style = getComputedStyle(band);
+      if (style.opacity === "0") return false;
+      const local = new DOMMatrix()
+        .translate(band.offsetLeft + band.offsetWidth / 2, band.offsetTop + band.offsetHeight / 2)
+        .multiply(new DOMMatrix(style.transform))
+        .translate(-band.offsetWidth / 2, -band.offsetHeight / 2)
+        .inverse()
+        .transformPoint({ x, y });
+      return local.x >= 0 && local.x <= band.offsetWidth && local.y >= 0 && local.y <= band.offsetHeight;
+    };
+    function follow() {
+      const box = mark.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      let top = -1;
+      bands.forEach((band, index) => { if (covers(band, x, y)) top = index; });
+      mark.style.color = top >= 1 ? "#f4eef8" : "#221b26";
+      frame = requestAnimationFrame(follow);
+    }
+    frame = requestAnimationFrame(follow);
+
     motion.addEventListener("change", stop);
     window.addEventListener("pagehide", stop);
     window.addEventListener("resize", stop);
@@ -113,7 +125,7 @@ export default function PixelOpening() {
 
   return (
     <div ref={overlay} className={styles.opening} hidden aria-hidden="true">
-      <canvas ref={canvas} />
+      <i /><i /><i />
       <span>Dofida.</span>
     </div>
   );
