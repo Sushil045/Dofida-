@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 
-export function InquiryForm({ brief }: { brief?: string } = {}) {
+// sample: a free-sample request, tagged so the studio can tell it apart from a project enquiry.
+export function InquiryForm({ brief, sample = false }: { brief?: string; sample?: boolean } = {}) {
   const submitting = useRef(false);
   const attempt = useRef<{ email: string; message: string; key: string } | undefined>(undefined);
   const [state, setState] = useState<"idle" | "sending" | "received">("idle");
@@ -16,7 +17,8 @@ export function InquiryForm({ brief }: { brief?: string } = {}) {
     setError("");
     try {
       const email = String(input.get("email") ?? "").trim().toLowerCase();
-      const message = (brief ?? String(input.get("message") ?? "")).trim();
+      const text = (brief ?? String(input.get("message") ?? "")).trim();
+      const message = sample ? `Free sample request\n\n${text}` : text;
       if (attempt.current?.email !== email || attempt.current?.message !== message) {
         attempt.current = { email, message, key: crypto.randomUUID() };
       }
@@ -53,15 +55,15 @@ export function InquiryForm({ brief }: { brief?: string } = {}) {
         <input name="email" type="email" autoComplete="email" maxLength={254} required />
       </label>
       {!brief && <label className="catalog-field">
-        What are you working on?
+        {sample ? "Your product and where it sells (a link helps)" : "What are you working on?"}
         <textarea name="message" rows={5} minLength={10} maxLength={3000} required />
       </label>}
       <div hidden><input name="website" tabIndex={-1} autoComplete="off" /></div>
       <button className="button primary" type="submit" disabled={state !== "idle"}>
-        {state === "sending" ? "Sending…" : brief ? "Send project brief" : "Send inquiry"}
+        {state === "sending" ? "Sending…" : brief ? "Send project brief" : sample ? "Request my free sample" : "Send inquiry"}
       </button>
       {error && <p role="alert">{error}</p>}
-      {state === "received" && <p role="status">Your inquiry was received.</p>}
+      {state === "received" && <p role="status">{sample ? "Your sample request was received. We’ll reply by email." : "Your inquiry was received."}</p>}
     </form>
   );
 }

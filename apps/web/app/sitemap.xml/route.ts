@@ -13,7 +13,7 @@ export async function GET() {
   });
   const insights = await listEditorial("insights");
   const paths = new Set([
-    "/", "/services", "/work", "/about", "/pricing", "/process", "/contact", "/start",
+    "/", "/services", "/work", "/about", "/pricing", "/process", "/contact", "/start", "/sample",
     ...catalogServices.map(service => `/services/${service.id}`),
     ...artwork.map(project => `/work/${project.slug}`),
     ...(insights.length ? ["/insights", ...insights.map(article => `/insights/${article.slug}`)] : []),

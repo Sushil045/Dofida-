@@ -342,3 +342,8 @@
 .portalLayout [data-portal-gate] ::selection { background: #e6d6f3; color: #231a29; }
 .portalLayout [data-portal-gate] input { caret-color: #503477; }
 .portalLayout [data-portal-gate] :global(.portal-tracking-check svg) { display: block; }
+
+/* Free sample page: the three promises above the form. */
+.workspace :global(.scope-promises) { list-style:none; padding:0; margin:0 0 1.5rem; display:grid; gap:.5rem; max-width:60ch; }
+.workspace :global(.scope-promises li) { padding-left:1.4rem; position:relative; line-height:1.5; }
+.workspace :global(.scope-promises li)::before { content:"✓"; position:absolute; left:0; color:#503477; font-weight:700; }

@@ -194,7 +194,7 @@ export default function Blueprint() {
             ))}
           </ol>
           <p className={styles.stepsNote}>
-            AI does the repetitive work so our designers spend their time on direction and finish. Every step happens in the <a href="/live">Client portal</a>: you see each version, leave feedback on it and download the approved files.
+            AI does the repetitive work so our designers spend their time on direction and finish. Every step happens in the <a href="/live">Client portal</a>: you see each version, leave feedback on it and download the approved files. Not sure yet? <a href="/sample">Get one free sample image</a> first.
           </p>
         </section>
 
@@ -202,6 +202,7 @@ export default function Blueprint() {
           <h2 id="closing-title">Tell us <em>what you’re launching.</em></h2>
           <div className="df:flex df:flex-wrap df:items-center df:gap-5">
             <a className={styles.button} data-magnetic href="/start">Start a project <span aria-hidden="true">↗</span></a>
+            <a className={styles.textLink} href="/sample">Get a free sample</a>
             <a className={styles.textLink} href="/pricing">See pricing</a>
           </div>
         </section>
