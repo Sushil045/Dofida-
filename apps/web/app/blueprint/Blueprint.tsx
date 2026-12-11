@@ -1,7 +1,7 @@
 "use client";
 import StudioFooter from "./StudioFooter";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { projects } from "../../src/data";
 import { DeliverableExplorer, FeaturedWork } from "./HomeShowcases";
 import styles from "./home.module.css";
@@ -56,6 +56,10 @@ export default function Blueprint() {
     };
     state.frame = requestAnimationFrame(step);
   }
+  function dividerAt(event: PointerEvent<HTMLDivElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    return bounds.width ? Math.round(Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)) * 1000) / 10 : comparison.current.target;
+  }
   function stopIntro() {
     comparison.current.timers.forEach(clearTimeout);
     comparison.current.timers = [];
@@ -108,13 +112,18 @@ export default function Blueprint() {
           </div>
           <figure className={styles.study}>
             <div className={styles.artwork}
-              onPointerMove={event => {
-                if (event.pointerType !== "mouse") return;
-                const bounds = event.currentTarget.getBoundingClientRect();
-                if (!bounds.width) return;
+              // Press and drag (mouse, pen or finger) moves the divider; hovering alone does nothing.
+              onPointerDown={event => {
+                if (event.button !== 0) return;
+                event.currentTarget.setPointerCapture(event.pointerId);
                 stopIntro();
-                aimDivider(Math.round(Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)) * 100));
+                aimDivider(dividerAt(event), true);
               }}
+              onPointerMove={event => {
+                if (event.currentTarget.hasPointerCapture(event.pointerId)) aimDivider(dividerAt(event), true);
+              }}
+              // Stop the browser from dragging the photo itself, which would cancel the slide.
+              onDragStart={event => event.preventDefault()}
               style={{ "--comparison-divider": `${divider}%` } as CSSProperties}>
               <img src="/assets/hero-soft-form-before.webp"
                 alt="Plain studio packshot of the unbranded lavender Soft Form pump bottle"

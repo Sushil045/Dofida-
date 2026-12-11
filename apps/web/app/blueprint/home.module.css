@@ -98,9 +98,10 @@
   height:100%;
   margin:0;
   opacity:0;
-  cursor:ew-resize;
-  touch-action:pan-y;
+  pointer-events:none; /* dragging is handled on .artwork; the input stays for keyboard and screen readers */
 }
+.artwork { cursor:grab; touch-action:pan-y; user-select:none; }
+.artwork:active { cursor:grabbing; }
 .artwork:has(.comparisonInput:focus-visible) { outline:2px solid var(--paper); outline-offset:4px; }
 @media (prefers-reduced-motion:no-preference) {
   .hero h1 em[data-entrance="settle"] { animation:hero-line-settle 450ms cubic-bezier(.22,.6,.3,1) both; }
