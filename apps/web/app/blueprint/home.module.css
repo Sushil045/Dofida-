@@ -138,12 +138,15 @@
 .hero .button:hover { background:var(--wash); }
 .hero .button:focus-visible { outline-color:var(--paper); }
 .studyBar { color:var(--stage-muted); }
-/* Experience and services highlighted under the before/after comparison. */
-.heroExperience { display:inline-flex; align-items:center; gap:.5rem; color:var(--paper); font-size:.92rem; }
-.heroExperience b { padding:.3rem .7rem; border-radius:999px; border:1px solid #c9b6e4; color:#c9b6e4; font-weight:700; }
-.heroServices { display:flex; flex-wrap:wrap; gap:.45rem; list-style:none; margin:0; padding:0; }
-.heroServices a { display:inline-flex; align-items:center; min-height:36px; padding:.35rem .85rem; border-radius:999px; background:#c9b6e4; color:var(--stage); font-weight:650; font-size:.86rem; text-decoration:none; transition:background .16s ease, color .16s ease; }
-.heroServices a:hover { background:var(--paper); color:var(--stage); text-decoration:none; }
+/* Under the comparison: one clean row, experience on the left, services on the right.
+   The concept label sits over the image's bottom-left corner, like the Without/With labels. */
+.conceptLabel { position:absolute; left:clamp(.65rem,2vw,1.3rem); bottom:clamp(.65rem,2vw,1.3rem); z-index:2; background:#211525; color:#fff9f3; padding:.4rem .65rem; font-size:clamp(.65rem,1.2vw,.82rem); pointer-events:none; }
+.studyBar { padding-top:1.1rem; align-items:center; }
+.heroExperience { color:var(--stage-muted); font-size:.95rem; }
+.heroExperience b { color:#c9b6e4; font-weight:700; }
+.heroServices { display:flex; flex-wrap:wrap; gap:.4rem; list-style:none; margin:0; padding:0; }
+.heroServices a { display:inline-flex; align-items:center; min-height:36px; padding:.3rem .8rem; border:1px solid rgba(201,182,228,.45); border-radius:999px; color:var(--paper); font-size:.84rem; font-weight:600; text-decoration:none; transition:background .16s ease, color .16s ease, border-color .16s ease; }
+.heroServices a:hover { background:#c9b6e4; border-color:#c9b6e4; color:var(--stage); text-decoration:none; }
 .heroServices a:focus-visible { outline:2px solid var(--paper); outline-offset:2px; }
 .studyBar .switch button { border-color:var(--stage-muted); color:var(--paper); background:transparent; }
 .studyBar .switch button[aria-pressed="true"] { color:var(--ink); background:var(--paper); }

@@ -135,12 +135,12 @@ export default function Blueprint() {
                 {divider < 85 && <span className={styles.afterLabel}>With Dofida</span>}
               </div>
               <span className={styles.divider} aria-hidden="true"><span>↔</span></span>
+              <span className={styles.conceptLabel}>Studio concept · Soft Form body wash</span>
               <input className={styles.comparisonInput} type="range" min="0" max="100" value={divider}
                 aria-label="Before and after divider" aria-valuetext={`${100 - divider}% with Dofida visible`}
                 onChange={(event) => { stopIntro(); aimDivider(event.currentTarget.valueAsNumber, true); }} />
             </div>
             <figcaption className={styles.studyBar}>
-              <a href={`/work/${product.slug}`}>Studio concept · Soft Form body wash</a>
               <p className={styles.heroExperience}><b>3 years</b> designing for brands that sell online</p>
               <ul className={styles.heroServices} aria-label="What we design">
                 <li><a href="/services/listing-images">Listing images</a></li>
