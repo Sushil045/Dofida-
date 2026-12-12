@@ -103,7 +103,6 @@ export default function Blueprint() {
           <div className={styles.heroCopy}>
             <h1 id="home-title"><span>Graphic design</span><em ref={tagline}>for products sold online.</em></h1>
             <div className={styles.heroDetails}>
-            <p>A studio with 3 years of experience designing for brands that sell online.</p>
             <div className="df:flex df:flex-wrap df:items-center df:gap-5">
               <a className={styles.button} data-magnetic href="/start">Start a project <span aria-hidden="true">↗</span></a>
               <a className={styles.textLink} href="#selected-work">View work</a>
@@ -142,6 +141,12 @@ export default function Blueprint() {
             </div>
             <figcaption className={styles.studyBar}>
               <a href={`/work/${product.slug}`}>Studio concept · Soft Form body wash</a>
+              <p className={styles.heroExperience}><b>3 years</b> designing for brands that sell online</p>
+              <ul className={styles.heroServices} aria-label="What we design">
+                <li><a href="/services/listing-images">Listing images</a></li>
+                <li><a href="/services/product-films">Product films</a></li>
+                <li><a href="/services/posters-banners">Campaign graphics</a></li>
+              </ul>
             </figcaption>
           </figure>
         </section>
