@@ -6,7 +6,6 @@ import styles from "./blueprint.module.css";
 const pages = [
   { label: "Home", href: "/" },
   { label: "Services", href: "/services" },
-  { label: "Work", href: "/work" },
   { label: "About", href: "/about" },
   { label: "Pricing", href: "/pricing" },
 ];

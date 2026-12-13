@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { processSteps } from "../../src/process-steps";
 import styles from "./journey.module.css";
 
-const artwork = "/assets/work-collection/fortune-dishwasher/01.webp";
+const artwork = "/assets/hero-soft-form-after.webp";
 const status = ["Brief confirmed", "In design · Version 1", "2 designs ready for your review", "Final files ready"];
 
 function Screen({ stage }: { stage: number }) {

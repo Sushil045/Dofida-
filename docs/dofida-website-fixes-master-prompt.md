@@ -30,7 +30,7 @@ Fix the customer-facing problems found in the 2026-12-07 review of the public si
 
 5. **Add proof.** Add a slim row of permitted client names or logos under the hero, and two or three testimonials near the closing call to action. Add true numbers only. Done when every claim traces to an owner-supplied source.
 
-6. **Make About about the founder.** Keep the founder section, photo and LinkedIn link. Add why the designer started Dofida and how she works, with the owner's words. Replace the repeated process and payment sections with one line linking to Process and Pricing. Done when About has no section that duplicates another page.
+6. **Make About about the studio.** Describe Dofida and how it works, in the owner's words. Replace the repeated process and payment sections with one line linking to Process and Pricing. Done when About has no section that duplicates another page.
 
 7. **Simplify the brief builder.** Keep the six category chips, but show the most common services first. After the first service, offer "Add another service" and a clear "Review brief" button. Show a running "From" total in the summary panel. Label "Custom scope" only when a custom item is present. Done when a customer goes from `/start` to a reviewed brief in under a minute with one service.
 

@@ -5,10 +5,6 @@ import { usePathname } from "next/navigation";
 import styles from "./home.module.css";
 
 const links = [
-  { label: "Work", href: "/work", groups: [
-    ["Featured project", "#featured"], ["Listing images & infographics", "#listing"],
-    ["A+ Content", "#aplus"], ["Campaigns & brand design", "#campaign"],
-  ] },
   { label: "Services", href: "/services", groups: [
     ["Product visuals", "#service-graphics"], ["Motion & video", "#service-motion"],
     ["Listings & catalogs", "#service-listings"], ["Stores & websites", "#service-stores"],

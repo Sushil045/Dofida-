@@ -46,7 +46,7 @@ function NotFound() {
   return <section className="not-found frame">
     <p className="context-label">404</p>
     <h1>This page could not be found.</h1>
-    <p>It may have moved. Try the homepage or our work.</p>
-    <p><a className="button primary" href="/">Go to the homepage</a> <a className="text-action" href="/work">See our work</a></p>
+    <p>It may have moved. Try the homepage or our services.</p>
+    <p><a className="button primary" href="/">Go to the homepage</a> <a className="text-action" href="/services">See our services</a></p>
   </section>;
 }

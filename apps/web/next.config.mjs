@@ -8,8 +8,10 @@ export default {
     // The rebuilt pages moved from /blueprint/* to clean public URLs on 2026-12-07. /blueprint/orbit stays as a reference.
     return [
       { source: "/blueprint", destination: "/", permanent: true },
-      { source: "/blueprint/:page(work|services|about|pricing)", destination: "/:page", permanent: true },
-      { source: "/blueprint/work/:slug", destination: "/work/:slug", permanent: true },
+      { source: "/blueprint/:page(services|about|pricing)", destination: "/:page", permanent: true },
+      // Work section removed 2026-12-13: send old links home.
+      { source: "/work/:path*", destination: "/", permanent: true },
+      { source: "/blueprint/work/:path*", destination: "/", permanent: true },
     ];
   },
   async headers() {

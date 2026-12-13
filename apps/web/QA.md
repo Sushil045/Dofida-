@@ -37,7 +37,6 @@ Against the built production preview in installed Chrome:
 - One canvas, five render calls. Procedural nebula, layered stars, additive comet core/ribbon/fragments render without runtime exceptions.
 - Scope selection updates real checkboxes; service CTA focuses `#scope-title` before scrolling. Scope count announces via status.
 - Brief opens native modal, downloads actual text containing selected services and explicit unsubmitted status, dismisses with Escape and restores focus. Empty scope disables progression; required description uses native validation.
-- Work filter shows the appropriate study and restores all work. Related/direct detail URLs render; `/work/soft-form` refresh succeeds. Unknown detail URL shows a recoverable 404.
 - Example review approval changes only local illustrative state. Preview and delivery views remain labeled examples.
 - Mobile menu opens five links, navigates and closes. Visible header motion control no longer floats over page content.
 - Scroll progress advances to 1 and reverses to 0; deterministic camera model is also unit tested.

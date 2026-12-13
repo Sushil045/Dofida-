@@ -1,6 +1,5 @@
 import { listEditorial } from "../editorial-data";
 import { catalogServices } from "../../src/service-catalog";
-import artwork from "../blueprint/work/collection.json";
 import { publicSiteOrigin } from "../seo";
 
 export const dynamic = "force-dynamic";
@@ -13,9 +12,8 @@ export async function GET() {
   });
   const insights = await listEditorial("insights");
   const paths = new Set([
-    "/", "/services", "/work", "/about", "/pricing", "/process", "/contact", "/start", "/sample",
+    "/", "/services", "/about", "/pricing", "/process", "/contact", "/start", "/sample",
     ...catalogServices.map(service => `/services/${service.id}`),
-    ...artwork.map(project => `/work/${project.slug}`),
     ...(insights.length ? ["/insights", ...insights.map(article => `/insights/${article.slug}`)] : []),
   ]);
   const locations = Array.from(paths, path => {

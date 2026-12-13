@@ -5,7 +5,7 @@ import EditorialHeader from "../EditorialHeader";
 import home from "../home.module.css";
 import styles from "./about.module.css";
 
-export const metadata: Metadata = publicMetadata("/about", "About", "Meet the designer, founder of Dofida, and see how studio projects run from brief to final delivery.");
+export const metadata: Metadata = publicMetadata("/about", "About", "Dofida is an India-based creative studio for brands that sell online. See how projects run from brief to final delivery.");
 
 export default function AboutPage() {
   return (
@@ -15,16 +15,12 @@ export default function AboutPage() {
       <main id="about-main" className={home.frame} tabIndex={-1}>
         <header className={styles.hero}>
           <div className={styles.intro}>
-            <h1>the designer <em>Gour.</em></h1>
-            <p>the designer founded Dofida, an India-based creative studio for brands selling online. She has three years of graphic design experience and has worked with international clients on product listings, storefront graphics and campaigns.</p>
+            <h1>About <em>Dofida.</em></h1>
+            <p>Dofida is an India-based creative studio for brands that sell online. We design listing images, A+ content, campaign graphics and product films, and run every project through one client portal from brief to final files.</p>
             <div className={styles.profileLinks}>
-              <a className={home.button} data-magnetic href="/work/fortune-dishwasher">See the Fortune project</a>
-              <a className={styles.profileLink} href="[profile link removed]">the designer on LinkedIn</a>
+              <a className={home.button} data-magnetic href="/services">See our services</a>
             </div>
           </div>
-          <figure className={styles.figure}>
-            <img src="/assets/[founder photo]" alt="the designer, founder of Dofida" width={640} height={640} fetchPriority="high" />
-          </figure>
         </header>
 
         <section className={styles.approach} aria-labelledby="approach-title">

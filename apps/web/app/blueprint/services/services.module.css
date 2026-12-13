@@ -104,3 +104,31 @@
   .categoryHeader, .categoryIcon::after { transition: none; }
   .category[open] > .rows { animation: none; }
 }
+
+/* Page masthead (moved from the removed Work page). */
+.masthead {
+  background:var(--stage);
+  color:var(--paper);
+  padding:clamp(1.4rem,5vw,5.75rem);
+  display:flex;
+  flex-wrap:wrap;
+  align-items:end;
+  justify-content:space-between;
+  gap:1rem 3rem;
+}
+.masthead h1 {
+  font:670 clamp(3.3rem,10vw,10rem)/.92 var(--display-sans);
+  letter-spacing:-.04em;
+  overflow-wrap:break-word;
+}
+.masthead h1 em {
+  color:var(--wash);
+  font:italic 400 1.03em/.9 var(--display);
+  letter-spacing:-.04em;
+}
+.masthead p {
+  max-width:29ch;
+  font-size:clamp(1rem,1.65vw,1.4rem);
+  line-height:1.45;
+}
+.masthead p { color:var(--stage-muted); }

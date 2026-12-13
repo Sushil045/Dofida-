@@ -3,17 +3,9 @@ import StudioFooter from "./StudioFooter";
 
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { projects } from "../../src/data";
-import { DeliverableExplorer, FeaturedWork } from "./HomeShowcases";
 import styles from "./home.module.css";
 import EditorialHeader from "./EditorialHeader";
 import { rateGroups } from "./pricing/rates";
-
-// Brand names of the real projects in work/collection.json, linking to their case studies.
-const brands = [
-  ["fortune-dishwasher", "Fortune"], ["great-hornbill", "Great Hornbill"], ["temperia-hair", "Temperia"],
-  ["tru-basic", "TRU BASIC"], ["demezcla-clay-mask", "DeMezcla"], ["tezron-red-cable", "Tezron"],
-  ["zuvaydi-makhana", "Zuvaydi"], ["brahm-aura", "Brahm Aura"], ["aaurash", "Aaurash"], ["healthy-land", "Healthy Land"],
-] as const;
 
 const services = [
   { title: "Improve a product listing", description: "Product images and feature graphics that make the details clear.", href: "/services/listing-images" },
@@ -105,7 +97,7 @@ export default function Blueprint() {
             <div className={styles.heroDetails}>
             <div className="df:flex df:flex-wrap df:items-center df:gap-5">
               <a className={styles.button} data-magnetic href="/start">Start a project <span aria-hidden="true">↗</span></a>
-              <a className={styles.textLink} href="#selected-work">View work</a>
+              <a className={styles.textLink} href="/services">See services</a>
             </div>
             </div>
           </div>
@@ -141,7 +133,6 @@ export default function Blueprint() {
                 onChange={(event) => { stopIntro(); aimDivider(event.currentTarget.valueAsNumber, true); }} />
             </div>
             <figcaption className={styles.studyBar}>
-              <p className={styles.heroExperience}><b>3 years</b> designing for brands that sell online</p>
               <ul className={styles.heroServices} aria-label="What we design">
                 <li><a href="/services/listing-images">Listing images</a></li>
                 <li><a href="/services/product-films">Product films</a></li>
@@ -149,23 +140,6 @@ export default function Blueprint() {
               </ul>
             </figcaption>
           </figure>
-        </section>
-
-        <section className={styles.brands} aria-labelledby="brands-title">
-          <h2 id="brands-title">Brands designed for</h2>
-          <div className={styles.marquee}>
-            <ul>{brands.map(([slug, name]) => <li key={slug}><a href={`/work/${slug}`}>{name}</a></li>)}</ul>
-            {/* Visual duplicate for a seamless loop; hidden from screen readers and keyboard. */}
-            <ul aria-hidden="true">{brands.map(([slug, name]) => <li key={slug}><a href={`/work/${slug}`} tabIndex={-1}>{name}</a></li>)}</ul>
-          </div>
-        </section>
-
-        <section id="selected-work" className={styles.section} aria-labelledby="work-title">
-          <div className={styles.sectionHead}>
-            <h2 id="work-title">Selected <em>work</em></h2>
-            <a className={styles.textLink} href="/work">View all work</a>
-          </div>
-          <FeaturedWork />
         </section>
 
         <section className={styles.sampleBand} aria-labelledby="sample-title">
@@ -198,7 +172,6 @@ export default function Blueprint() {
               <a className={styles.textLink} href={selectedService.href}>Explore this service</a>
             </div>
           </div>
-          <DeliverableExplorer key={serviceIndex} initialSelection={serviceIndex === 1 ? 2 : 0} />
         </section>
 
         <section className={styles.section} aria-labelledby="process-title">

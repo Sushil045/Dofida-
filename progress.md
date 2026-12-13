@@ -10,6 +10,10 @@ Last updated: 2026-11-06 (Asia/Calcutta)
 
 ## Quick resume
 
+- 2026-12-11 business email recommendations complete (1/1, 100%). Suggested hello@ on the eventual Dofida domain, with Zoho Mail Lite for one mailbox or Google Workspace for Gmail. Verified provider plan information. Domain ownership and mailbox setup remain pending any future implementation request. Overall 59/87 (67.8%). Next backend action F15-03.
+
+- 2026-12-10 standalone Dofida opening video complete (1/1, 100%). outputs/soft-form/dofida-opening-5s.mp4 uses carved purple, gold accents, a centered wordmark and a pixel reveal to cream. Verified sampled animation frames and H.264 metadata at 5.000 seconds, 1280×720 and 150 frames. No website integration requested. Overall 59/87 (67.8%). Next backend action F15-03.
+
 - 2026-12-09 Soft Form artwork revision complete (1/1, 100%). The supplied carved purple leaf relief replaces the silk direction for this artwork, with selective champagne-gold gilding. Visually reviewed centered bottle and legible label. Standalone asset: outputs/soft-form/hero-carved-purple-gold.png. Homepage integration and slider alignment remain unverified. Overall 59/87 (67.8%). Next backend action F15-03.
 
 - 2026-12-09 standalone royal-purple and gold backdrop completed and visually reviewed (1/1, 100%). Asset: outputs/soft-form/hero-purple-gold.png. Reference URL unavailable. Slider alignment untested. Overall 59/87 (67.8%). Next backend action F15-03.

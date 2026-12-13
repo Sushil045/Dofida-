@@ -5,7 +5,6 @@ import { onRequestLine, studioAreas } from "../../../src/service-catalog";
 import EditorialHeader from "../EditorialHeader";
 import ServiceAccordion from "./ServiceAccordion";
 import home from "../home.module.css";
-import work from "../work/work.module.css";
 import styles from "./services.module.css";
 
 export const metadata: Metadata = publicMetadata("/services", "Creative services", "Explore brand identity, packaging, product visuals, motion, print, illustration and 3D, copy and deck design.");
@@ -24,27 +23,19 @@ const categories = {
   operations: { title: "Commerce operations", description: "Set up the workflows customers rely on after purchase." },
 } as const;
 
-const examples: Partial<Record<string, string>> = {
-  "listing-images": "fortune-dishwasher",
-  "a-plus": "demezcla-clay-mask",
-  "posters-banners": "brahm-aura",
-  "product-films": "kinetic-form",
-};
-
 export default function ServicesPage() {
   return (
     <div className={home.page}>
       <a className={home.skip} href="#services-main">Skip to content</a>
       <EditorialHeader />
       <main id="services-main" className={home.frame} tabIndex={-1}>
-        <header className={`${work.masthead} ${styles.intro}`}>
+        <header className={`${styles.masthead} ${styles.intro}`}>
           <h1>Creative <em>services.</em></h1>
           <p>Brand identity, packaging, product visuals, motion, print, illustration and 3D, copy and decks.</p>
         </header>
         <section className={styles.directory} aria-labelledby="service-directory">
           <div className={styles.directoryHeading}>
             <h2 id="service-directory">Explore <em>services.</em></h2>
-            <a className={home.textLink} href="/work">See examples in Work <span aria-hidden="true">↗</span></a>
           </div>
           <ServiceAccordion className={styles.categories}>
             {studioAreas.map(group => (
@@ -66,7 +57,6 @@ export default function ServicesPage() {
                         <div><h4>What we need from you</h4><p>{service.input}</p>
                           <div className={styles.rowActions}>
                             <a className={home.textLink} href={`/services/${service.id}`} aria-label={`View details for ${service.title}`}>Service details</a>
-                            {examples[service.id] && <a className={home.textLink} href={`/work/${examples[service.id]}`} aria-label={`See an example of ${service.title}`}>See example</a>}
                             <a className={styles.briefAction} href={`/start?service=${service.id}`} aria-label={`Start a brief for ${service.title}`}>Start brief <span aria-hidden="true">↗</span></a>
                           </div>
                         </div>
